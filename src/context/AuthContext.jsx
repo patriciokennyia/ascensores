@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext } from 'react';
+import { usePersistentState } from '../hooks/usePersistentState';
 
 const AuthContext = createContext(null);
 
@@ -57,7 +58,7 @@ export const USERS = [
 ];
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
+  const [user, setUser] = usePersistentState('session', null);
 
   const login = (userData) => setUser(userData);
   const logout = () => setUser(null);

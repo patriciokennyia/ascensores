@@ -1,10 +1,18 @@
 import React from 'react';
 import { useAuth, USERS, ROLES } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { clearAll } from '../lib/storage';
 
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
+
+  const handleReset = () => {
+    if (window.confirm('¿Reiniciar todos los datos de la demo? Se perderán los cambios locales.')) {
+      clearAll();
+      window.location.reload();
+    }
+  };
 
   const handleLogin = (user) => {
     login(user);
@@ -71,6 +79,9 @@ export default function Login() {
 
         <div className="login-footer">
           Demo MVP v1.0 · Datos simulados · © 2024 DRP Ascensores
+          <button type="button" className="login-reset" onClick={handleReset}>
+            Reiniciar datos de demo
+          </button>
         </div>
       </div>
 
@@ -225,6 +236,22 @@ export default function Login() {
           font-size: 0.72rem;
           margin-top: 32px;
           letter-spacing: 0.04em;
+        }
+        .login-reset {
+          display: block;
+          margin: 10px auto 0;
+          padding: 6px 12px;
+          background: none;
+          border: 1px dashed var(--border-light);
+          border-radius: var(--radius-sm);
+          color: var(--text-muted);
+          font-size: 0.72rem;
+          cursor: pointer;
+          transition: var(--transition);
+        }
+        .login-reset:hover {
+          color: var(--red);
+          border-color: var(--red);
         }
       `}</style>
     </div>

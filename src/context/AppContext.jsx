@@ -1,22 +1,25 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useCallback } from 'react';
 import { initialClaims } from '../data/claims';
 import { initialTools, initialToolMovements, LOCATION_TYPES } from '../data/tools';
+import { usePersistentState } from '../hooks/usePersistentState';
 
 const AppContext = createContext(null);
 
+const DEFAULT_PROBLEMS = [
+  { value: 'Gente encerrada', priority: 'critical', icon: '🚨' },
+  { value: 'Ascensor parado', priority: 'normal', icon: '🛗' },
+  { value: 'Ruido en hueco', priority: 'normal', icon: '🔊' },
+  { value: 'Puerta trabada', priority: 'normal', icon: '🚪' },
+  { value: 'Sin luz en cabina', priority: 'normal', icon: '💡' },
+  { value: 'Pulsador', priority: 'normal', icon: '🔘' },
+  { value: 'Otros', priority: 'normal', icon: '📋' },
+];
+
 export function AppProvider({ children }) {
-  const [claims, setClaims] = useState(initialClaims);
-  const [tools, setTools] = useState(initialTools);
-  const [toolMovements, setToolMovements] = useState(initialToolMovements);
-  const [problems, setProblems] = useState([
-    { value: 'Gente encerrada', priority: 'critical', icon: '🚨' },
-    { value: 'Ascensor parado', priority: 'normal', icon: '🛗' },
-    { value: 'Ruido en hueco', priority: 'normal', icon: '🔊' },
-    { value: 'Puerta trabada', priority: 'normal', icon: '🚪' },
-    { value: 'Sin luz en cabina', priority: 'normal', icon: '💡' },
-    { value: 'Pulsador', priority: 'normal', icon: '🔘' },
-    { value: 'Otros', priority: 'normal', icon: '📋' },
-  ]);
+  const [claims, setClaims] = usePersistentState('claims', initialClaims);
+  const [tools, setTools] = usePersistentState('tools', initialTools);
+  const [toolMovements, setToolMovements] = usePersistentState('toolMovements', initialToolMovements);
+  const [problems, setProblems] = usePersistentState('problems', DEFAULT_PROBLEMS);
 
   const addClaim = useCallback((claimData) => {
     const newClaim = {
