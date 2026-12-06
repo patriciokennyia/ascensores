@@ -1,8 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import { usePersistentState } from '../hooks/usePersistentState';
+import { getBuildingById } from '../data/buildings';
 
 export default function PriorityBell({ claims }) {
-  const [dismissed, setDismissed] = useState([]);
+  const [dismissed, setDismissed] = usePersistentState('dismissedAlerts', []);
   const criticals = claims.filter(
     c => c.priority === 'critical' && c.status !== 'done' && !dismissed.includes(c.id)
   );
@@ -19,7 +21,7 @@ export default function PriorityBell({ claims }) {
           <div className="priority-alert-content">
             <div className="priority-alert-title">🚨 ALARMA CRÍTICA</div>
             <div className="priority-alert-body">
-              <strong>GENTE ENCERRADA</strong> — {claim.buildingId}
+              <strong>GENTE ENCERRADA</strong> — {getBuildingById(claim.buildingId)?.name || claim.buildingId}
             </div>
           </div>
           <button

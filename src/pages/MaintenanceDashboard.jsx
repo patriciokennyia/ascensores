@@ -6,12 +6,16 @@ const MONTHS = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov
 const CURRENT_MONTH = new Date().getMonth();
 const CURRENT_YEAR = new Date().getFullYear();
 
-// Mock data for Engineering Reviews (every 6 months)
-function generateEngReview(buildingId) {
-  // Logic: 0 = Jan, 6 = July (cycle)
-  const lastReviewMonth = Math.random() > 0.5 ? 0 : 6;
-  const nextReviewMonth = lastReviewMonth + 6;
-  return { lastReviewMonth, nextReviewMonth };
+// Datos derivados de forma determinística (demo sin backend)
+const ENGINEERS = ['Ing. Roberto M.', 'Ing. Laura P.', 'Ing. Carlos T.'];
+const fmtMonth = (d) => `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+
+function getReviewDates(buildingId) {
+  const n = parseInt(buildingId.replace('b', ''), 10) || 0;
+  const offset = n % 6;
+  const last = new Date(CURRENT_YEAR, CURRENT_MONTH - offset, 1);
+  const next = new Date(last.getFullYear(), last.getMonth() + 6, 1);
+  return { last, next };
 }
 
 export default function MaintenanceDashboard() {
@@ -24,10 +28,8 @@ export default function MaintenanceDashboard() {
   );
 
   const getSafetyStatus = (bId) => {
-    const monthsSinceEpoch = (new Date().getFullYear() * 12) + new Date().getMonth();
-    // Simulate that buildings with even IDs are due this month
-    const isDue = parseInt(bId.replace('b', '')) % 6 === monthsSinceEpoch % 6;
-    return isDue ? 'due' : 'ok';
+    const { next } = getReviewDates(bId);
+    return next <= new Date() ? 'due' : 'ok';
   };
 
   return (
@@ -114,6 +116,8 @@ export default function MaintenanceDashboard() {
           <div className="grid-3">
             {filtered.slice(0, 15).map(b => {
               const status = getSafetyStatus(b.id);
+              const { last, next } = getReviewDates(b.id);
+              const engineer = ENGINEERS[(parseInt(b.id.replace('b', ''), 10) || 0) % ENGINEERS.length];
               return (
                 <div key={b.id} className={`safety-card ${status === 'due' ? 'due' : ''}`}>
                   <div className="flex justify-between items-start mb-3">
@@ -131,15 +135,15 @@ export default function MaintenanceDashboard() {
                   <div className="safety-details text-xs space-y-2">
                     <div className="flex justify-between border-b pb-1">
                       <span>Última Rev. Ingeniería:</span>
-                      <span className="font-bold">Ene 2026</span>
+                      <span className="font-bold">{fmtMonth(last)}</span>
                     </div>
                     <div className="flex justify-between border-b pb-1">
                       <span>Vencimiento:</span>
-                      <span className="font-bold text-red">Jul 2026</span>
+                      <span className="font-bold text-red">{fmtMonth(next)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span>Ingeniero Resp.:</span>
-                      <span>Ing. Roberto M.</span>
+                      <span>{engineer}</span>
                     </div>
                   </div>
                   

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import SignaturePad from './SignaturePad';
-import { Camera, Mic, ChevronDown, CheckCircle, MicOff } from 'lucide-react';
+import { Camera } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 const CATEGORIZED_FAULTS = {
@@ -36,7 +36,6 @@ export default function TechReport({ claim, onClose }) {
   const [selectedSubFaults, setSelectedSubFaults] = useState([]);
   const [unit, setUnit] = useState(claim.unit || 'Ascensor 1');
   const [notes, setNotes] = useState('');
-  const [isRecording, setIsRecording] = useState(false);
   const [photos, setPhotos] = useState([]);
   const [signature, setSignature] = useState(null);
   const [noSignReason, setNoSignReason] = useState(null);
@@ -48,14 +47,6 @@ export default function TechReport({ claim, onClose }) {
     setSelectedSubFaults(prev => 
       prev.includes(f) ? prev.filter(item => item !== f) : [...prev, f]
     );
-  };
-
-  const handleVoiceNote = () => {
-    setIsRecording(true);
-    setTimeout(() => {
-      setNotes(prev => prev + (prev ? ' ' : '') + '[Transcripción: Equipo operativo]');
-      setIsRecording(false);
-    }, 2000);
   };
 
   const canProceed1 = selectedSubFaults.length > 0 && unit && needsBudget !== null;
@@ -249,7 +240,7 @@ export default function TechReport({ claim, onClose }) {
       </div>
 
       <style>{`
-        .tech-report-modal { maxWidth: 480px; width: 95%; padding: 24px; }
+        .tech-report-modal { max-width: 480px; width: 95%; padding: 24px; }
         .report-steps { display: flex; justify-content: center; margin-bottom: 30px; }
         .report-step { flex: 1; text-align: center; position: relative; }
         .report-step::after { content: ''; position: absolute; top: 14px; left: 50%; width: 100%; height: 2px; background: var(--border); z-index: -1; }
