@@ -1,18 +1,30 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth, ROLES } from './context/AuthContext';
 import Navbar from './components/Navbar';
 import Login from './pages/Login';
-import AdminDashboard from './pages/AdminDashboard';
-import TechDashboard from './pages/TechDashboard';
-import BuildingHistory from './pages/BuildingHistory';
-import PendingBilling from './pages/PendingBilling';
-import MaintenanceDashboard from './pages/MaintenanceDashboard';
-import PerformanceStats from './pages/PerformanceStats';
-import StockDashboard from './pages/StockDashboard';
-import QuotesDashboard from './pages/QuotesDashboard';
 import PriorityBell from './components/PriorityBell';
 import { useApp } from './context/AppContext';
+
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const TechDashboard = lazy(() => import('./pages/TechDashboard'));
+const BuildingHistory = lazy(() => import('./pages/BuildingHistory'));
+const PendingBilling = lazy(() => import('./pages/PendingBilling'));
+const MaintenanceDashboard = lazy(() => import('./pages/MaintenanceDashboard'));
+const PerformanceStats = lazy(() => import('./pages/PerformanceStats'));
+const StockDashboard = lazy(() => import('./pages/StockDashboard'));
+const QuotesDashboard = lazy(() => import('./pages/QuotesDashboard'));
+
+function PageFallback() {
+  return (
+    <div className="app-main">
+      <div className="loading-state">
+        <div className="loading-spinner" />
+        <span className="text-secondary text-sm">Cargando…</span>
+      </div>
+    </div>
+  );
+}
 
 function ProtectedRoute({ children, roles }) {
   const { user } = useAuth();
@@ -31,7 +43,8 @@ export default function App() {
       {user && (user.role === ROLES.ADMIN || user.role === ROLES.SUPER_ADMIN) && (
         <PriorityBell claims={claims} />
       )}
-      <Routes>
+      <Suspense fallback={<PageFallback />}>
+        <Routes>
         <Route path="/" element={user ? <Navigate to={user.role === ROLES.TECH ? '/tecnico' : '/admin'} /> : <Login />} />
 
         <Route path="/admin" element={
@@ -83,7 +96,8 @@ export default function App() {
         } />
 
         <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+        </Routes>
+      </Suspense>
     </div>
   );
 }
