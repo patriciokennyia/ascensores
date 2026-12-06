@@ -1,0 +1,232 @@
+import React from 'react';
+import { useAuth, USERS, ROLES } from '../context/AuthContext';
+import { useNavigate } from 'react-router-dom';
+
+export default function Login() {
+  const { login } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogin = (user) => {
+    login(user);
+    if (user.role === ROLES.TECH) navigate('/tecnico');
+    else navigate('/admin');
+  };
+
+  const admins = USERS.filter(u => u.role !== ROLES.TECH);
+  const techs = USERS.filter(u => u.role === ROLES.TECH);
+
+  return (
+    <div className="login-page">
+      <div className="login-bg" />
+      <div className="login-content">
+        {/* Logo */}
+        <div className="login-logo">
+          <div className="login-logo-icon">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="2" y="2" width="5" height="20" rx="1"/>
+              <rect x="9" y="6" width="5" height="16" rx="1"/>
+              <rect x="16" y="10" width="6" height="12" rx="1"/>
+            </svg>
+          </div>
+          <div>
+            <div className="login-logo-name display">DRP</div>
+            <div className="login-logo-sub">Plataforma de Servicio Técnico</div>
+          </div>
+        </div>
+
+        <div className="login-tagline">
+          <h1 className="display">Seleccioná tu perfil</h1>
+          <p>Demo funcional — clic para ingresar</p>
+        </div>
+
+        {/* Admin Users */}
+        <div className="login-section-label">Administración</div>
+        <div className="login-cards">
+          {admins.map(user => (
+            <button key={user.id} className="login-card" onClick={() => handleLogin(user)} style={{ '--user-color': user.color }}>
+              <div className="login-card-avatar">{user.avatar}</div>
+              <div className="login-card-info">
+                <div className="login-card-name">{user.name}</div>
+                <div className="login-card-desc">{user.description}</div>
+              </div>
+              <div className="login-card-arrow">→</div>
+            </button>
+          ))}
+        </div>
+
+        {/* Tech Users */}
+        <div className="login-section-label mt-4">Técnicos</div>
+        <div className="login-cards">
+          {techs.map(user => (
+            <button key={user.id} className="login-card login-card-tech" onClick={() => handleLogin(user)} style={{ '--user-color': user.color }}>
+              <div className="login-card-avatar">{user.avatar}</div>
+              <div className="login-card-info">
+                <div className="login-card-name">{user.name}</div>
+                <div className="login-card-desc">{user.description}</div>
+              </div>
+              <div className="login-card-arrow">→</div>
+            </button>
+          ))}
+        </div>
+
+        <div className="login-footer">
+          Demo MVP v1.0 · Datos simulados · © 2024 DRP Ascensores
+        </div>
+      </div>
+
+      <style>{`
+        .login-page {
+          min-height: 100dvh;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          position: relative;
+          overflow: hidden;
+          padding: 24px;
+        }
+        .login-bg {
+          position: fixed;
+          inset: 0;
+          background:
+            radial-gradient(ellipse 80% 60% at 50% -10%, rgba(245,158,11,0.15) 0%, transparent 60%),
+            radial-gradient(ellipse 40% 40% at 100% 100%, rgba(245,158,11,0.05) 0%, transparent 60%);
+          pointer-events: none;
+        }
+        .login-content {
+          width: 100%;
+          max-width: 480px;
+          position: relative;
+          z-index: 1;
+        }
+        .login-logo {
+          display: flex;
+          align-items: center;
+          gap: 16px;
+          margin-bottom: 40px;
+        }
+        .login-logo-icon {
+          width: 60px;
+          height: 60px;
+          background: var(--amber-dim);
+          border: 1px solid rgba(245,158,11,0.3);
+          border-radius: 14px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: var(--amber);
+        }
+        .login-logo-name {
+          font-size: 1.8rem;
+          font-weight: 900;
+          letter-spacing: 0.04em;
+          color: var(--amber);
+          line-height: 1;
+          font-family: var(--font-display);
+        }
+        .login-logo-sub {
+          font-size: 0.75rem;
+          color: var(--text-muted);
+          letter-spacing: 0.06em;
+          font-weight: 500;
+          text-transform: uppercase;
+          margin-top: 4px;
+        }
+        .login-tagline h1 {
+          font-size: 1.8rem;
+          font-weight: 800;
+          margin-bottom: 6px;
+          letter-spacing: 0.02em;
+        }
+        .login-tagline p {
+          color: var(--text-muted);
+          font-size: 0.9rem;
+          margin-bottom: 28px;
+        }
+        .login-section-label {
+          font-size: 0.7rem;
+          font-weight: 700;
+          letter-spacing: 0.1em;
+          text-transform: uppercase;
+          color: var(--text-muted);
+          font-family: var(--font-display);
+          margin-bottom: 10px;
+        }
+        .login-cards { display: flex; flex-direction: column; gap: 8px; }
+        .login-card {
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          background: var(--bg-card);
+          border: 1px solid var(--border);
+          border-radius: var(--radius-lg);
+          padding: 14px 18px;
+          cursor: pointer;
+          text-align: left;
+          transition: var(--transition);
+          font-family: var(--font-body);
+          width: 100%;
+          position: relative;
+          overflow: hidden;
+        }
+        .login-card::before {
+          content: '';
+          position: absolute;
+          left: 0;
+          top: 0;
+          bottom: 0;
+          width: 3px;
+          background: var(--user-color);
+          opacity: 0;
+          transition: opacity 0.2s;
+        }
+        .login-card:hover {
+          border-color: var(--border-light);
+          background: var(--bg-raised);
+          transform: translateX(4px);
+        }
+        .login-card:hover::before { opacity: 1; }
+        .login-card-avatar {
+          width: 44px;
+          height: 44px;
+          border-radius: 50%;
+          background: color-mix(in srgb, var(--user-color) 15%, transparent);
+          border: 1px solid color-mix(in srgb, var(--user-color) 30%, transparent);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 0.9rem;
+          font-weight: 700;
+          color: var(--user-color);
+          flex-shrink: 0;
+        }
+        .login-card-info { flex: 1; }
+        .login-card-name {
+          font-weight: 700;
+          font-size: 1rem;
+          color: var(--text-primary);
+          font-family: var(--font-display);
+          letter-spacing: 0.02em;
+        }
+        .login-card-desc {
+          font-size: 0.8rem;
+          color: var(--text-muted);
+          margin-top: 2px;
+        }
+        .login-card-arrow {
+          color: var(--text-muted);
+          font-size: 1.1rem;
+          transition: var(--transition);
+        }
+        .login-card:hover .login-card-arrow { color: var(--user-color); transform: translateX(4px); }
+        .login-card-tech .login-card-name { font-size: 0.95rem; }
+        .login-footer {
+          text-align: center;
+          color: var(--text-muted);
+          font-size: 0.72rem;
+          margin-top: 32px;
+          letter-spacing: 0.04em;
+        }
+      `}</style>
+    </div>
+  );
+}

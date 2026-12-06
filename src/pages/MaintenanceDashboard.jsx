@@ -1,0 +1,244 @@
+import React, { useState } from 'react';
+import { buildings } from '../data/buildings';
+import { Search, Layers, ShieldCheck, AlertCircle, CheckCircle2 } from 'lucide-react';
+
+const MONTHS = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const CURRENT_MONTH = new Date().getMonth();
+const CURRENT_YEAR = new Date().getFullYear();
+
+// Mock data for Engineering Reviews (every 6 months)
+function generateEngReview(buildingId) {
+  // Logic: 0 = Jan, 6 = July (cycle)
+  const lastReviewMonth = Math.random() > 0.5 ? 0 : 6;
+  const nextReviewMonth = lastReviewMonth + 6;
+  return { lastReviewMonth, nextReviewMonth };
+}
+
+export default function MaintenanceDashboard() {
+  const [view, setView] = useState('monthly'); // 'monthly' or 'safety'
+  const [search, setSearch] = useState('');
+
+  const filtered = buildings.filter(b =>
+    b.name.toLowerCase().includes(search.toLowerCase()) ||
+    b.neighborhood.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const getSafetyStatus = (bId) => {
+    const monthsSinceEpoch = (new Date().getFullYear() * 12) + new Date().getMonth();
+    // Simulate that buildings with even IDs are due this month
+    const isDue = parseInt(bId.replace('b', '')) % 6 === monthsSinceEpoch % 6;
+    return isDue ? 'due' : 'ok';
+  };
+
+  return (
+    <div className="app-main">
+      <div className="section-header mb-6">
+        <div>
+          <h1 className="page-title display">Mantenimiento y Seguridad</h1>
+          <p className="text-secondary text-sm mt-2">Control de abonos mensuales e inspecciones de ingeniería.</p>
+        </div>
+        <div className="view-switcher">
+          <button 
+            className={`view-btn ${view === 'monthly' ? 'active' : ''}`}
+            onClick={() => setView('monthly')}
+          >
+            <Layers size={14} /> Abono Mensual
+          </button>
+          <button 
+            className={`view-btn ${view === 'safety' ? 'active' : ''}`}
+            onClick={() => setView('safety')}
+          >
+            <ShieldCheck size={14} /> Revisiones de Seguridad
+          </button>
+        </div>
+      </div>
+
+      <div className="maintenance-alerts mb-6">
+        {view === 'safety' && buildings.filter(b => getSafetyStatus(b.id) === 'due').length > 0 && (
+          <div className="alert-banner alert-warning fade-in">
+            <AlertCircle size={18} />
+            <div>
+              <div className="font-bold">Revisiones Semestrales Pendientes</div>
+              <div className="text-xs opacity-80">Hay edificios que cumplieron el ciclo de 6 meses y requieren inspección de ingeniería.</div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="form-group mb-6" style={{ maxWidth: 400, position: 'relative' }}>
+        <Search size={15} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+        <input
+          className="form-input"
+          style={{ paddingLeft: 40 }}
+          placeholder="Buscar edificio..."
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+        />
+      </div>
+
+      {view === 'monthly' ? (
+        <div className="maintenance-grid-wrap fade-in">
+          <table className="maint-table">
+            <thead>
+              <tr>
+                <th className="maint-th-building">Edificio</th>
+                {MONTHS.map((m, i) => (
+                  <th key={m} className={`maint-th-month ${i === CURRENT_MONTH ? 'current' : ''}`}>{m}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.slice(0, 25).map(b => (
+                <tr key={b.id} className="maint-row">
+                  <td className="maint-building-info">
+                    <div className="font-bold text-sm">{b.name}</div>
+                    <div className="text-xs text-muted">Abono: Mensual</div>
+                  </td>
+                  {MONTHS.map((m, i) => {
+                    const isDone = i < CURRENT_MONTH;
+                    const isCurrent = i === CURRENT_MONTH;
+                    return (
+                      <td key={m} className={`maint-cell ${isDone ? 'done' : isCurrent ? 'current' : ''}`}>
+                        {isDone && <CheckCircle2 size={12} />}
+                        {isCurrent && <span className="maint-dot" />}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="safety-grid-wrap fade-in">
+          <div className="grid-3">
+            {filtered.slice(0, 15).map(b => {
+              const status = getSafetyStatus(b.id);
+              return (
+                <div key={b.id} className={`safety-card ${status === 'due' ? 'due' : ''}`}>
+                  <div className="flex justify-between items-start mb-3">
+                    <div className="building-mini-info">
+                      <div className="font-bold">{b.name}</div>
+                      <div className="text-xs opacity-60">{b.neighborhood}</div>
+                    </div>
+                    {status === 'due' ? (
+                      <span className="badge badge-critical">PROGRAMAR</span>
+                    ) : (
+                      <span className="badge badge-done">AL DÍA</span>
+                    )}
+                  </div>
+                  
+                  <div className="safety-details text-xs space-y-2">
+                    <div className="flex justify-between border-b pb-1">
+                      <span>Última Rev. Ingeniería:</span>
+                      <span className="font-bold">Ene 2026</span>
+                    </div>
+                    <div className="flex justify-between border-b pb-1">
+                      <span>Vencimiento:</span>
+                      <span className="font-bold text-red">Jul 2026</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Ingeniero Resp.:</span>
+                      <span>Ing. Roberto M.</span>
+                    </div>
+                  </div>
+                  
+                  <button className={`btn w-full mt-4 btn-sm ${status === 'due' ? 'btn-primary' : 'btn-ghost border'}`}>
+                    {status === 'due' ? 'Iniciar Revisión Semestral' : 'Ver Certificado Digital'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <style>{`
+        .view-switcher {
+          display: flex;
+          background: var(--bg-input);
+          padding: 4px;
+          border-radius: 10px;
+          border: 1px solid var(--border);
+        }
+        .view-btn {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          padding: 8px 14px;
+          border-radius: 8px;
+          font-size: 0.8rem;
+          font-weight: 700;
+          color: var(--text-secondary);
+          background: transparent;
+          border: none;
+          cursor: pointer;
+          transition: var(--transition);
+        }
+        .view-btn.active {
+          background: white;
+          color: var(--amber);
+          box-shadow: var(--shadow-sm);
+        }
+        
+        .alert-banner {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          padding: 12px 20px;
+          border-radius: var(--radius-lg);
+          margin-bottom: 12px;
+        }
+        .alert-warning {
+          background: var(--red-dim);
+          border: 1px solid var(--red);
+          color: var(--red);
+        }
+
+        .maint-table {
+          width: 100%;
+          border-collapse: collapse;
+          background: white;
+          border: 1px solid var(--border);
+          border-radius: var(--radius-lg);
+          overflow: hidden;
+        }
+        .maint-table th {
+          padding: 12px;
+          font-size: 0.65rem;
+          font-weight: 900;
+          text-transform: uppercase;
+          color: var(--text-muted);
+          background: var(--bg-raised);
+          border-bottom: 1px solid var(--border);
+          text-align: center;
+        }
+        .maint-th-building { text-align: left !important; padding-left: 20px !important; }
+        .maint-row { border-bottom: 1px solid var(--border); }
+        .maint-building-info { padding: 12px 20px; }
+        .maint-cell { text-align: center; width: 40px; border-left: 1px solid var(--border-light); }
+        .maint-cell.done { color: var(--green); }
+        .maint-cell.current { background: var(--amber-dim); }
+        .maint-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); display: inline-block; }
+
+        .safety-card {
+          background: white;
+          border: 1px solid var(--border);
+          border-radius: var(--radius-lg);
+          padding: 20px;
+          transition: var(--transition);
+        }
+        .safety-card.due {
+          border-color: var(--red);
+          box-shadow: 0 4px 20px var(--red-dim);
+          transform: translateY(-4px);
+        }
+        .safety-details {
+          background: var(--bg-raised);
+          padding: 12px;
+          border-radius: 8px;
+        }
+      `}</style>
+    </div>
+  );
+}
