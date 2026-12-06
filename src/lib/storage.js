@@ -1,5 +1,5 @@
 const PREFIX = 'drp';
-const VERSION = 1;
+const VERSION = 2;
 
 function storageKey(name) {
   return `${PREFIX}:${name}:v${VERSION}`;
