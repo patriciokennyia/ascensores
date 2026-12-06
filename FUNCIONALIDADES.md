@@ -1,0 +1,250 @@
+# DRP Ascensores — Documentación funcional y plan de pruebas
+
+## 1. Resumen
+
+Aplicación de gestión de servicio técnico de ascensores. Permite despachar reclamos a técnicos, registrar el trabajo de campo (llegada, informe, fotos, firma), generar remitos digitales y controlar facturación, presupuestos, stock de herramientas y mantenimiento de edificios.
+
+Es una **demo 100% frontend** (sin backend) con **persistencia local** en el navegador. Pensada para validar flujos y experiencia de uso, no para producción.
+
+## 2. Stack y ejecución
+
+- **React 19 + Vite 8** (JavaScript, `checkJs` desactivado).
+- **React Router 7**, **@hello-pangea/dnd** (Kanban), **date-fns**, **lucide-react**, **react-signature-canvas**.
+- **Tests:** Vitest 5 + Testing Library + jsdom.
+- Datos semilla: 65 edificios, 3 técnicos, 5 herramientas, 14 reclamos representativos.
+
+Comandos:
+
+```bash
+npm install
+npm run dev        # desarrollo
+npm run build      # build de producción (tsc + vite build)
+npm run typecheck  # chequeo de tipos
+npm run test:run   # tests automatizados (12)
+npm test           # tests en watch
+```
+
+## 3. Alcance del demo
+
+**Incluido**
+- Despacho de reclamos con tablero Kanban y arrastrar/soltar.
+- Asignación de técnicos con traslado automático de herramientas.
+- Vista móvil del técnico con ciclo de vida del trabajo.
+- Informe técnico con fotos, firma o motivo de ausencia.
+- Remito digital y facturación.
+- Presupuestos de reparaciones.
+- Historial técnico por edificio.
+- Stock de herramientas con alertas de herramientas olvidadas.
+- Matriz de rendimiento por técnico.
+- Mantenimiento / inspecciones semestrales.
+- Alertas críticas (personas encerradas).
+
+**No incluido (por ser demo)**
+- Backend, base de datos y sincronización entre dispositivos.
+- Autenticación real con contraseña (el login es selección de perfil).
+- Seguridad de servidor: el control de acceso por rol es solo del lado cliente.
+
+## 4. Roles y acceso
+
+No hay contraseña: en la pantalla de acceso se elige un perfil.
+
+| Perfil | Rol interno | Técnico asociado | Descripción |
+|---|---|---|---|
+| ADMIN | `super_admin` | — | Acceso total al panel |
+| Edith | `admin` | — | Reclamos y facturación |
+| David | `tech` | `tech1` | Vista móvil de técnico |
+| Angel | `tech` | `tech2` | Vista móvil de técnico |
+| Eduardo | `tech` | `tech3` | Vista móvil de técnico |
+
+Rutas protegidas:
+- Admin/super_admin: `/admin`, `/historial`, `/facturacion`, `/mantenimiento`, `/rendimiento`, `/stock`, `/presupuestos`.
+- Técnico: `/tecnico`.
+
+## 5. Persistencia de datos
+
+- Claves en `localStorage` con prefijo y versión: `drp:<nombre>:v2`.
+- Se persisten: `session`, `claims`, `tools`, `toolMovements`, `problems`, `dismissedAlerts`.
+- Botón **“Reiniciar datos de demo”** en la pantalla de login: borra todas las claves `drp:*` y vuelve al seed.
+- Cambiar la constante `VERSION` en `src/lib/storage.js` invalida datos viejos (útil al cambiar el seed).
+
+## 6. Modelo de datos
+
+**Reclamo (`claim`)**
+- `id`, `buildingId`, `problem`, `priority` (`normal` | `critical`), `status`, `technicianId`, `unit`.
+- `timestamps`: `assigned`, `arrived`, `left`.
+- `toolIds`: herramientas vinculadas.
+- `report`: informe técnico (ver abajo).
+- `remito`: `{ id, number, generatedAt, billed, amount }`.
+- `quoteId`: presupuesto generado (si aplica).
+- `scheduledFor`: fecha de reagendado (si aplica).
+- `createdAt`, `notes`.
+
+**Estados del reclamo:** `pending` → `assigned` → `transit` → `onsite` → `done`.
+
+**Herramienta (`tool`)**
+- `id`, `name`, `category` (`alto_valor` | `reparacion`), `imageUrl`, `description`.
+- `location`: `{ type: 'oficina' | 'tecnico' | 'edificio', id, since }`.
+
+**Movimiento de herramienta (`toolMovement`)**
+- `id`, `toolId`, `date`, `from`, `to`, `user`.
+
+**Informe (`report`)**
+- `fault`, `category`, `unit`, `photos[]`, `notes`, `signature`, `signedBy`, `noSignatureReason`, `needsBudget`.
+
+## 7. Flujos funcionales
+
+### 7.1 Acceso
+1. Elegir perfil.
+2. Redirección automática según rol (`/admin` o `/tecnico`).
+3. Sesión persistente hasta cerrar sesión o reiniciar datos.
+
+### 7.2 Despacho (Admin)
+- **Crear reclamo:** edificio, problema, prioridad, unidad y (opcional) herramientas.
+- **Tablero Kanban:** columnas *Pendientes* + una por técnico.
+- **Asignar/reasignar:** arrastrar tarjeta a la columna del técnico.
+  - Pasa a `assigned`, registra timestamp y **mueve las herramientas del reclamo** al técnico.
+- **Mover a Pendientes:** libera técnico, vuelve a `pending` y **devuelve herramientas** a oficina si las tenía.
+- **Alertas críticas:** reclamos `critical` activos muestran banner persistente hasta descartarlo.
+
+### 7.3 Vista técnico
+1. **En camino** → `transit`.
+2. **Llegué** → `onsite` (timestamp de llegada).
+3. **Completar informe** (asistente de 3 pasos):
+   - Falla (categoría + subfallas + ¿requiere presupuesto?).
+   - Fotos (mínimo 1) y notas.
+   - Firma o motivo de ausencia.
+   - Al finalizar: `done`, genera remito y **devuelve herramientas** a oficina.
+4. **Liberar** (en sitio): vuelve a `pending` y devuelve herramientas.
+5. **Reagendar para mañana:** vuelve a `pending` sin técnico y fija `scheduledFor`.
+
+### 7.4 Historial técnico
+- Búsqueda por edificio.
+- Detalle de reclamos, informes y fotos por edificio.
+
+### 7.5 Facturación
+- Remitos pendientes y facturados.
+- Totales facturados.
+- **Marcar como facturado** con importe.
+- Indicador de reclamos sin firma (motivo registrado).
+
+### 7.6 Presupuestos
+- Lista de reclamos que requieren presupuesto (informe con `needsBudget`).
+- Selección de plantilla, edición y **generación** (guarda `quoteId` en el reclamo).
+
+### 7.7 Mantenimiento y seguridad
+- Vista de abono mensual (grilla anual por edificio).
+- Revisiones semestrales de ingeniería: estado *al día* / *programar*, fechas de última revisión/vencimiento e ingeniero responsable (derivados de forma determinística).
+- Búsqueda por edificio o barrio.
+
+### 7.8 Rendimiento
+- Matriz técnico × tipo de problema con promedios de los últimos 6 meses (desde remitos cerrados).
+- Alta de nuevos tipos de problema.
+
+### 7.9 Stock y herramientas
+- Inventario con ubicación actual (oficina / técnico / edificio).
+- Alertas de **herramientas olvidadas** en edificio (> 24 h).
+- Movimiento manual de herramientas.
+- Historial de movimientos.
+
+### 7.10 Alertas críticas
+- Banner superior para reclamos críticos no cerrados.
+- Se puede descartar; el descarte **persiste** entre recargas.
+
+## 8. Reglas de negocio clave (implementadas)
+
+- Al **asignar** un reclamo, sus herramientas viajan al técnico.
+- Al **liberar** o **cerrar** un reclamo, las herramientas del técnico vuelven a oficina.
+- La asignación sólo mueve herramientas si el técnico cambió (no en reordenamientos).
+- Al **cerrar** un reclamo se genera remito con número y estado `billed: false`.
+- **Facturar** sólo afecta remitos existentes y guarda importe.
+- **Reagendar** limpia técnico y timestamps y fija fecha para el día siguiente.
+- **Generar presupuesto** vincula `quoteId` al reclamo.
+
+## 9. Limitaciones conocidas
+
+- Sin backend: los datos viven en el navegador; no hay multiusuario real.
+- Login sin contraseña; RBAC sólo en cliente (no es seguridad real).
+- Fotos y firma se guardan como data URLs en `localStorage` (pueden ocupar espacio).
+- Mantenimiento usa datos derivados/demostrativos, no inspecciones persistidas.
+- Los datos semilla usan fechas relativas al momento de carga.
+- 6 vulnerabilidades `high` reportadas por `npm audit` en dependencias (revisar antes de producción).
+
+## 10. Pruebas automatizadas
+
+Configuradas con Vitest + jsdom + Testing Library (`vite.config.js`, `src/test/setup.js`).
+
+| Archivo | Cobertura |
+|---|---|
+| `src/lib/storage.test.js` | load/save/remove/clearAll, prefijo y versión |
+| `src/data/claims.test.js` | integridad del seed: ids únicos, referencias válidas, estados y casos clave |
+| `src/context/AppContext.test.jsx` | herramientas al asignar/liberar/cerrar y reagendado |
+
+Ejecutar: `npm run test:run` → **12 tests**.
+
+## 11. Checklist QA manual
+
+### Acceso y sesión
+- [ ] Elegir cada perfil redirige a la vista correcta.
+- [ ] La sesión persiste al recargar.
+- [ ] Cerrar sesión vuelve al login.
+- [ ] “Reiniciar datos de demo” restaura el seed.
+
+### Despacho
+- [ ] Crear reclamo normal y crítico.
+- [ ] Arrastrar tarjeta a columna de técnico → estado `assigned`.
+- [ ] Asignar reclamo con herramientas → herramientas pasan al técnico en Stock.
+- [ ] Mover tarjeta a Pendientes → vuelve a `pending`.
+- [ ] Reordenar dentro de una columna no altera estado ni herramientas.
+- [ ] Contadores/columnas coinciden con los reclamos.
+
+### Vista técnico
+- [ ] “En camino” y “Llegué” actualizan estado y timestamps.
+- [ ] Informe bloquea avance sin subfalla o sin decisión de presupuesto.
+- [ ] Fotos: carga y previsualización; exige al menos una.
+- [ ] Firma o motivo de ausencia habilita finalizar.
+- [ ] Finalizar genera remito y cierra el reclamo.
+- [ ] Cerrar devuelve herramientas a oficina.
+- [ ] Liberar devuelve a pendientes y herramientas a oficina.
+- [ ] Reagendar deja el reclamo pendiente y sin técnico.
+
+### Facturación
+- [ ] Lista pendientes vs. facturados correctamente.
+- [ ] Marcar facturado pide/guarda importe y actualiza totales.
+- [ ] Remitos sin firma muestran el motivo.
+
+### Presupuestos
+- [ ] Sólo aparecen reclamos con `needsBudget`.
+- [ ] Generar presupuesto guarda `quoteId` y el reclamo sale de pendientes.
+
+### Mantenimiento
+- [ ] Alternar vistas Abono / Seguridad.
+- [ ] Búsqueda filtra por nombre y barrio.
+- [ ] Fechas y estado *programar* son coherentes.
+
+### Rendimiento
+- [ ] Promedios corresponden a reclamos cerrados.
+- [ ] Agregar tipo de problema lo muestra como columna.
+
+### Stock
+- [ ] Ubicación coincide con movimientos.
+- [ ] Alerta de “olvidada” para herramientas en edificio > 24 h.
+- [ ] Mover herramienta manualmente actualiza ubicación e historial.
+
+### Alertas críticas
+- [ ] Banner aparece con reclamo crítico activo.
+- [ ] Descartar oculta el banner y persiste tras recarga.
+- [ ] Cerrado el reclamo, no vuelve a aparecer.
+
+### General
+- [ ] Sin errores en consola.
+- [ ] Navegación por todas las rutas según rol.
+- [ ] Build (`npm run build`) y typecheck (`npm run typecheck`) sin errores.
+
+## 12. Backlog sugerido
+
+- Backend + autenticación real y RBAC en servidor.
+- Sincronización y bloqueo de edición concurrente.
+- Adjuntos en almacenamiento externo (no `localStorage`).
+- Persistir inspecciones de mantenimiento y certificados.
+- Exportación de remitos/presupuestos (PDF).
+- Revisar y actualizar dependencias con vulnerabilidades.
