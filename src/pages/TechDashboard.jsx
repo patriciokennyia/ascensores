@@ -14,7 +14,7 @@ const STATUS_FLOW = ['assigned', 'transit', 'onsite', 'done'];
 
 export default function TechDashboard() {
   const { user } = useAuth();
-  const { claims, updateClaim, markArrived, releaseClaim, tools, moveTool } = useApp();
+  const { claims, updateClaim, markArrived, releaseClaim, scheduleNextDay, tools, moveTool } = useApp();
   const [reportClaim, setReportClaim] = useState(null);
   const [selectedMyTool, setSelectedMyTool] = useState(null);
   const [moveToDest, setMoveToDest] = useState('');
@@ -39,6 +39,12 @@ export default function TechDashboard() {
   const handleRelease = (claim) => {
     if (window.confirm('¿Estás seguro de liberar este trabajo? Volverá a la lista de pendientes para que otro técnico pueda tomarlo.')) {
       releaseClaim(claim.id);
+    }
+  };
+
+  const handleSchedule = (claim) => {
+    if (window.confirm('¿Reagendar este trabajo para mañana? Volverá a la lista de pendientes.')) {
+      scheduleNextDay(claim.id);
     }
   };
 
@@ -93,6 +99,7 @@ export default function TechDashboard() {
               onTransit={() => handleTransit(claim)}
               onArrived={() => handleArrived(claim)}
               onRelease={() => handleRelease(claim)}
+              onSchedule={() => handleSchedule(claim)}
               onReport={() => setReportClaim(claim)}
             />
           ))}
@@ -250,7 +257,7 @@ export default function TechDashboard() {
   );
 }
 
-function TechClaimCard({ claim, onTransit, onArrived, onRelease, onReport }) {
+function TechClaimCard({ claim, onTransit, onArrived, onRelease, onSchedule, onReport }) {
   const building = getBuildingById(claim.buildingId);
   const timeAgo = formatDistanceToNow(new Date(claim.createdAt), { addSuffix: true, locale: es });
 
@@ -319,6 +326,9 @@ function TechClaimCard({ claim, onTransit, onArrived, onRelease, onReport }) {
               <X size={18} /> LIBERAR (VOLVER A PENDIENTES)
             </button>
           )}
+          <button className="btn btn-touch w-full btn-ghost border" style={{ color: 'var(--text-secondary)' }} onClick={onSchedule}>
+            <Clock size={18} /> REAGENDAR PARA MAÑANA
+          </button>
         </div>
       </div>
 

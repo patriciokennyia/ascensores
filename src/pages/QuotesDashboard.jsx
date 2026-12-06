@@ -7,7 +7,7 @@ import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 
 export default function QuotesDashboard() {
-  const { claims } = useApp();
+  const { claims, updateClaim } = useApp();
   const [search, setSearch] = useState('');
   const [selectedClaim, setSelectedClaim] = useState(null);
   const [selectedTemplate, setSelectedTemplate] = useState(null);
@@ -23,7 +23,9 @@ export default function QuotesDashboard() {
   });
 
   const handleGenerate = () => {
+    if (!selectedClaim) return;
     setIsGenerated(true);
+    updateClaim(selectedClaim.id, { quoteId: `q${Date.now()}` });
     setTimeout(() => {
       setSelectedClaim(null);
       setSelectedTemplate(null);
