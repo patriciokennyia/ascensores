@@ -36,10 +36,10 @@ export default function PriorityBell({ claims }) {
       <style>{`
         .priority-bell-container {
           position: fixed;
-          top: 20px;
+          top: 76px;
           left: 50%;
           transform: translateX(-50%);
-          z-index: 9999;
+          z-index: 90;
           display: flex;
           flex-direction: column;
           gap: 12px;
