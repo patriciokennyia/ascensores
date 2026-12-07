@@ -9,7 +9,7 @@ export default function Login() {
   const fileRef = useRef(null);
 
   const handleReset = () => {
-    if (window.confirm('��Reiniciar todos los datos de la demo? Se perderǭn los cambios locales.')) {
+    if (window.confirm('?Reiniciar todos los datos de la demo? Se perder?n los cambios locales.')) {
       clearAll();
       window.location.reload();
     }
@@ -36,10 +36,10 @@ export default function Login() {
     try {
       const text = await file.text();
       const payload = JSON.parse(text);
-      if (!window.confirm('Importar este backup reemplazará los datos locales actuales. ¿Continuar?')) return;
+      if (!window.confirm('Importar este backup reemplazar? los datos locales actuales. ?Continuar?')) return;
       const ok = importAll(payload);
       if (!ok) {
-        window.alert('El archivo no es un backup válido de DRP.');
+        window.alert('El archivo no es un backup v?lido de DRP.');
         return;
       }
       window.location.reload();
@@ -112,7 +112,7 @@ export default function Login() {
         </div>
 
         <div className="login-footer">
-          Demo MVP v1.0 �� Datos simulados �� �� 2024 DRP Ascensores
+          Demo MVP v1.0 · Datos simulados · © 2024 DRP Ascensores
           <div className="login-footer-actions">
             <button type="button" className="login-reset" onClick={handleExport}>
               Exportar backup

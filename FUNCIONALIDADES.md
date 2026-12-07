@@ -10,8 +10,8 @@ Es una **demo 100% frontend** (sin backend) con **persistencia local** en el nav
 
 - **React 19 + Vite 8** (JavaScript, `checkJs` desactivado).
 - **React Router 7**, **@hello-pangea/dnd** (Kanban), **date-fns**, **lucide-react**, **react-signature-canvas**.
-- **Tests:** Vitest 5 + Testing Library + jsdom.
-- Datos semilla: 65 edificios, 3 técnicos, 5 herramientas, 14 reclamos representativos.
+- **Tests:** Vitest 5 + Testing Library + jsdom; smoke E2E con Playwright.
+- Datos semilla: 65 edificios, 3 tǸcnicos, 5 herramientas, 14 reclamos representativos.
 
 Comandos:
 
@@ -20,7 +20,8 @@ npm install
 npm run dev        # desarrollo
 npm run build      # build de producción (tsc + vite build)
 npm run typecheck  # chequeo de tipos
-npm run test:run   # tests automatizados (12)
+npm run test:run   # tests automatizados (unitarios)
+npm run test:e2e   # smoke E2E (Playwright)
 npm test           # tests en watch
 ```
 
@@ -178,7 +179,7 @@ Rutas protegidas:
 - Login sin contraseña; RBAC sólo en cliente (no es seguridad real).
 - Fotos y firma se guardan como data URLs en `localStorage` (pueden ocupar espacio).
 - Los datos semilla usan fechas relativas al momento de carga.
-- 6 vulnerabilidades `high` reportadas por `npm audit` en dependencias (revisar antes de producción).
+- `npm audit` actual: sin vulnerabilidades reportadas (verificar antes de producción).
 
 ## 10. Pruebas automatizadas
 
@@ -190,7 +191,7 @@ Configuradas con Vitest + jsdom + Testing Library (`vite.config.js`, `src/test/s
 | `src/data/claims.test.js` | integridad del seed: ids únicos, referencias válidas, estados y casos clave |
 | `src/context/AppContext.test.jsx` | herramientas al asignar/liberar/cerrar, reagendado e inspecciones |
 
-Ejecutar: `npm run test:run` → **13 tests**.
+Ejecutar: `npm run test:run` → **15 tests** (unitarios) y `npm run test:e2e` → **5 tests** (smoke Playwright).
 
 ## 11. Checklist QA manual
 
@@ -263,5 +264,6 @@ Ejecutar: `npm run test:run` → **13 tests**.
 - Sincronización y bloqueo de edición concurrente.
 - Adjuntos en almacenamiento externo (no `localStorage`).
 - Persistir inspecciones de mantenimiento y certificados.
-- Exportación de remitos/presupuestos (PDF).
-- Revisar y actualizar dependencias con vulnerabilidades.
+- Exportación de remitos/presupuestos (PDF). *(implementado)*
+- Persistir inspecciones de mantenimiento y certificados. *(implementado)*
+- Mantener dependencias actualizadas y revisar `npm audit` periódicamente.

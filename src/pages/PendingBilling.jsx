@@ -67,7 +67,7 @@ export default function PendingBilling() {
       {pendingRemitos.length === 0 ? (
         <div className="billing-all-done">
           <CheckCircle size={32} color="var(--green)" />
-          <div className="billing-all-done-title display">¡Todo facturado!</div>
+          <div className="billing-all-done-title display">?Todo facturado!</div>
           <p className="text-secondary text-sm">No hay remitos pendientes</p>
         </div>
       ) : (
