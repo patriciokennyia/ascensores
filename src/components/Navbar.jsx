@@ -182,10 +182,11 @@ export default function Navbar() {
           color: var(--text-primary);
         }
         @media (max-width: 640px) {
-          .navbar-inner { padding: 0 12px; height: 56px; }
+          .navbar-inner { padding: 0 12px; height: 56px; gap: 10px; }
           .brand-sub { display: none; }
-          .navbar-links { gap: 2px; }
-          .nav-link { padding: 6px 10px; font-size: 0.78rem; }
+          .navbar-links { gap: 2px; overflow-x: auto; -webkit-overflow-scrolling: touch; flex-wrap: nowrap; white-space: nowrap; }
+          .navbar-links::-webkit-scrollbar { display: none; }
+          .nav-link { padding: 6px 10px; font-size: 0.78rem; flex-shrink: 0; }
           .navbar-user { gap: 6px; }
           .user-chip { padding: 4px 8px 4px 4px; }
           .user-name { display: none; }

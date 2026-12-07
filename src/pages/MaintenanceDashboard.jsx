@@ -263,6 +263,10 @@ export default function MaintenanceDashboard() {
           color: var(--amber);
           box-shadow: var(--shadow-sm);
         }
+        @media (max-width: 768px) {
+          .view-switcher { width: 100%; }
+          .view-btn { flex: 1; justify-content: center; }
+        }
         
         .alert-banner {
           display: flex;

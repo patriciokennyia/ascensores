@@ -181,7 +181,7 @@ export default function QuotesDashboard() {
                     </div>
                   </div>
 
-                  <div className="flex gap-3 mt-6">
+                  <div className="quote-actions">
                     <button className="btn btn-ghost border" onClick={handleDraft}>
                       <Printer size={16} /> Imprimir borrador
                     </button>
@@ -274,7 +274,7 @@ export default function QuotesDashboard() {
         .quote-item-card:hover .arrow-icon { opacity: 1; transform: translateX(0); color: var(--amber); }
 
         .editor-section { background: white; border-radius: 16px; border: 1px solid var(--border); padding: 32px; overflow-y: auto; position: relative; }
-        .editor-placeholder { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-muted); text-align: center; gap: 16px; }
+        .editor-placeholder { height: 100%; min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-muted); text-align: center; gap: 16px; }
         .editor-title { font-family: var(--font-display); font-weight: 800; font-size: 1.4rem; margin-bottom: 24px; }
         .editor-group { margin-bottom: 24px; }
         
@@ -308,10 +308,11 @@ export default function QuotesDashboard() {
         
         input[type="range"] { accent-color: var(--amber); }
 
-        .stats-mini { display: flex; gap: 10px; }
+        .stats-mini { display: flex; gap: 10px; flex-wrap: wrap; }
         .stat-pill { background: white; border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; min-width: 90px; text-align: center; }
         .stat-label { display: block; font-size: 0.65rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
         .stat-val { display: block; font-family: var(--font-display); font-size: 1.4rem; font-weight: 900; line-height: 1.1; margin-top: 4px; }
+        .quote-actions { display: flex; gap: 12px; margin-top: 24px; }
 
         .billing-done-table { border: 1px solid var(--border); border-radius: var(--radius-lg); overflow-x: auto; background: white; }
         .history-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
@@ -321,6 +322,20 @@ export default function QuotesDashboard() {
         .history-date { white-space: nowrap; color: var(--text-secondary); font-size: 0.8rem; }
         .history-problem { font-weight: 600; }
         .history-time { font-weight: 700; color: var(--text-primary); }
+
+        @media (max-width: 900px) {
+          .grid-layout { grid-template-columns: 1fr; min-height: auto; }
+          .list-section { padding-right: 0; max-height: 280px; }
+          .editor-section { padding: 20px; }
+        }
+        @media (max-width: 640px) {
+          .stats-mini { width: 100%; }
+          .stat-pill { flex: 1; min-width: 0; }
+          .editor-section { padding: 16px; }
+          .quote-preview-box { padding: 16px; }
+          .quote-actions { flex-direction: column; }
+          .template-grid { grid-template-columns: 1fr 1fr; }
+        }
       `}</style>
     </div>
   );

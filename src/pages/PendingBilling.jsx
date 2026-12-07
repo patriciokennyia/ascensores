@@ -224,6 +224,13 @@ export default function PendingBilling() {
         }
         .billing-row-left { flex: 1; min-width: 200px; }
         .billing-row-right { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+        @media (max-width: 640px) {
+          .billing-row { padding: 14px; }
+          .billing-row-left { min-width: 0; width: 100%; }
+          .billing-row-right { width: 100%; align-items: stretch; }
+          .billing-amount-row { width: 100%; }
+          .billing-amount-input { width: 100%; flex: 1; }
+        }
         .billing-remito-num {
           font-family: var(--font-display);
           font-size: 0.75rem;

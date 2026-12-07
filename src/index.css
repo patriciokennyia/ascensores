@@ -453,7 +453,13 @@ img { max-width: 100%; display: block; }
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
   margin-bottom: 20px;
+}
+@media (max-width: 768px) {
+  .section-header { align-items: flex-start; }
+  .page-title { font-size: 1.6rem; }
 }
 
 .section-title {
