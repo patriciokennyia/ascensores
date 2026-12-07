@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { getBuildingById } from '../data/buildings';
 import { quoteTemplates } from '../data/quoteTemplates';
-import { FileText, Plus, Search, DollarSign, ArrowRight, CheckCircle } from 'lucide-react';
+import { FileText, Search, ArrowRight, Printer } from 'lucide-react';
 import { format } from 'date-fns';
-import { es } from 'date-fns/locale';
+import PrintDocument from '../components/PrintDocument';
 
 export default function QuotesDashboard() {
   const { claims, updateClaim } = useApp();
@@ -12,7 +12,7 @@ export default function QuotesDashboard() {
   const [selectedClaim, setSelectedClaim] = useState(null);
   const [selectedTemplate, setSelectedTemplate] = useState(null);
   const [utility, setUtility] = useState(30); // 30% default
-  const [isGenerated, setIsGenerated] = useState(false);
+  const [printData, setPrintData] = useState(null);
 
   // Claims that need budget and are finished/onsite
   const pendingQuotes = claims.filter(c => c.report?.needsBudget && !c.quoteId);
@@ -22,15 +22,35 @@ export default function QuotesDashboard() {
     return b?.name.toLowerCase().includes(search.toLowerCase());
   });
 
+  const buildQuote = (number) => {
+    const items = selectedTemplate.items.map(item => ({
+      desc: item.desc,
+      price: Math.round(item.price * (1 + utility / 100)),
+    }));
+    return {
+      number,
+      generatedAt: new Date().toISOString(),
+      templateName: selectedTemplate.name,
+      items,
+      utility,
+      total: items.reduce((sum, item) => sum + item.price, 0),
+      terms: selectedTemplate.terms,
+    };
+  };
+
   const handleGenerate = () => {
-    if (!selectedClaim) return;
-    setIsGenerated(true);
-    updateClaim(selectedClaim.id, { quoteId: `q${Date.now()}` });
-    setTimeout(() => {
-      setSelectedClaim(null);
-      setSelectedTemplate(null);
-      setIsGenerated(false);
-    }, 2500);
+    if (!selectedClaim || !selectedTemplate) return;
+    const number = `P-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`;
+    const quote = buildQuote(number);
+    updateClaim(selectedClaim.id, { quoteId: quote.number, quote });
+    setPrintData({ claim: selectedClaim, quote });
+    setSelectedClaim(null);
+    setSelectedTemplate(null);
+  };
+
+  const handleDraft = () => {
+    if (!selectedClaim || !selectedTemplate) return;
+    setPrintData({ claim: selectedClaim, quote: buildQuote('BORRADOR') });
   };
 
   const calculateTotal = (items) => {
@@ -154,13 +174,14 @@ export default function QuotesDashboard() {
                     </div>
                   </div>
 
-                  <button className="btn btn-primary w-full mt-6" onClick={handleGenerate} disabled={isGenerated}>
-                    {isGenerated ? (
-                      <span className="flex items-center gap-2"><CheckCircle size={18} /> ENVIANDO A EDITH...</span>
-                    ) : (
-                      'GENERAR Y ENVIAR POR EMAIL'
-                    )}
-                  </button>
+                  <div className="flex gap-3 mt-6">
+                    <button className="btn btn-ghost border" onClick={handleDraft}>
+                      <Printer size={16} /> Imprimir borrador
+                    </button>
+                    <button className="btn btn-primary flex-1" onClick={handleGenerate}>
+                      Generar presupuesto
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -172,6 +193,15 @@ export default function QuotesDashboard() {
           )}
         </div>
       </div>
+
+      {printData && (
+        <PrintDocument
+          type="presupuesto"
+          claim={printData.claim}
+          quote={printData.quote}
+          onClose={() => setPrintData(null)}
+        />
+      )}
 
       <style>{`
         .grid-layout { display: grid; grid-template-columns: 320px 1fr; gap: 24px; height: calc(100vh - 200px); }

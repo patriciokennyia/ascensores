@@ -33,6 +33,7 @@ npm test           # tests en watch
 - Informe técnico con fotos, firma o motivo de ausencia.
 - Remito digital y facturación.
 - Presupuestos de reparaciones.
+- Impresión / exportación a PDF de remitos y presupuestos.
 - Historial técnico por edificio.
 - Stock de herramientas con alertas de herramientas olvidadas.
 - Matriz de rendimiento por técnico.
@@ -76,6 +77,7 @@ Rutas protegidas:
 - `report`: informe técnico (ver abajo).
 - `remito`: `{ id, number, generatedAt, billed, amount }`.
 - `quoteId`: presupuesto generado (si aplica).
+- `quote`: datos del presupuesto (n°, ítems, utilidad, total, términos).
 - `scheduledFor`: fecha de reagendado (si aplica).
 - `createdAt`, `notes`.
 
@@ -129,10 +131,12 @@ Rutas protegidas:
 - Totales facturados.
 - **Marcar como facturado** con importe.
 - Indicador de reclamos sin firma (motivo registrado).
+- **Imprimir remito / Guardar PDF** (pendientes y facturados) con vista de documento y `window.print()`.
 
 ### 7.6 Presupuestos
 - Lista de reclamos que requieren presupuesto (informe con `needsBudget`).
-- Selección de plantilla, edición y **generación** (guarda `quoteId` en el reclamo).
+- Selección de plantilla, ajuste de utilidad y **generación** (guarda `quoteId` + `quote` en el reclamo).
+- **Imprimir borrador** y **Guardar PDF** del presupuesto con ítems y total (impresión del navegador).
 
 ### 7.7 Mantenimiento y seguridad
 - Vista de abono mensual (grilla anual por edificio).
@@ -217,10 +221,13 @@ Ejecutar: `npm run test:run` → **13 tests**.
 - [ ] Lista pendientes vs. facturados correctamente.
 - [ ] Marcar facturado pide/guarda importe y actualiza totales.
 - [ ] Remitos sin firma muestran el motivo.
+- [ ] Imprimir remito abre el documento y permite Guardar PDF.
+- [ ] El documento incluye firma o motivo, técnico, fechas e importe.
 
 ### Presupuestos
 - [ ] Sólo aparecen reclamos con `needsBudget`.
 - [ ] Generar presupuesto guarda `quoteId` y el reclamo sale de pendientes.
+- [ ] Imprimir borrador y PDF muestran ítems, utilidad y total.
 
 ### Mantenimiento
 - [ ] Alternar vistas Abono / Seguridad.

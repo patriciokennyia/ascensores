@@ -4,11 +4,13 @@ import { getBuildingById } from '../data/buildings';
 import { getTechById } from '../data/technicians';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { FileText, DollarSign, CheckCircle, AlertCircle } from 'lucide-react';
+import { DollarSign, CheckCircle, AlertCircle, Printer } from 'lucide-react';
+import PrintDocument from '../components/PrintDocument';
 
 export default function PendingBilling() {
   const { claims, markBilled } = useApp();
   const [billingAmounts, setBillingAmounts] = useState({});
+  const [printClaim, setPrintClaim] = useState(null);
 
   const pendingRemitos = claims.filter(c => c.remito && !c.remito.billed);
   const billedRemitos = claims.filter(c => c.remito && c.remito.billed);
@@ -108,6 +110,13 @@ export default function PendingBilling() {
                   >
                     <CheckCircle size={14} /> Marcar como facturado
                   </button>
+                  <button
+                    className="btn btn-ghost border"
+                    onClick={() => setPrintClaim(claim)}
+                    style={{ fontSize: '0.82rem' }}
+                  >
+                    <Printer size={14} /> Imprimir remito
+                  </button>
                 </div>
               </div>
             );
@@ -129,6 +138,7 @@ export default function PendingBilling() {
                   <th>Técnico</th>
                   <th>Fecha</th>
                   <th>Monto</th>
+                  <th></th>
                 </tr>
               </thead>
               <tbody>
@@ -148,6 +158,16 @@ export default function PendingBilling() {
                           : <span className="text-muted">—</span>
                         }
                       </td>
+                      <td>
+                        <button
+                          className="btn btn-ghost border"
+                          style={{ padding: '6px 10px' }}
+                          onClick={() => setPrintClaim(claim)}
+                          title="Imprimir remito"
+                        >
+                          <Printer size={14} />
+                        </button>
+                      </td>
                     </tr>
                   );
                 })}
@@ -155,6 +175,14 @@ export default function PendingBilling() {
             </table>
           </div>
         </>
+      )}
+
+      {printClaim && (
+        <PrintDocument
+          type="remito"
+          claim={printClaim}
+          onClose={() => setPrintClaim(null)}
+        />
       )}
 
       <style>{`
