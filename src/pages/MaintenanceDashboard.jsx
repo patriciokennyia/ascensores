@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { buildings } from '../data/buildings';
 import { Search, Layers, ShieldCheck, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { useApp } from '../context/AppContext';
 
 const MONTHS = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
 const CURRENT_MONTH = new Date().getMonth();
@@ -19,18 +20,58 @@ function getReviewDates(buildingId) {
 }
 
 export default function MaintenanceDashboard() {
+  const { getLastInspection, addInspection } = useApp();
   const [view, setView] = useState('monthly'); // 'monthly' or 'safety'
   const [search, setSearch] = useState('');
+  const [certData, setCertData] = useState(null);
 
   const filtered = buildings.filter(b =>
     b.name.toLowerCase().includes(search.toLowerCase()) ||
     b.neighborhood.toLowerCase().includes(search.toLowerCase())
   );
 
-  const getSafetyStatus = (bId) => {
-    const { next } = getReviewDates(bId);
-    return next <= new Date() ? 'due' : 'ok';
+  const getReviewInfo = (b) => {
+    const persisted = getLastInspection(b.id);
+    const fallback = getReviewDates(b.id);
+    const n = parseInt(b.id.replace('b', ''), 10) || 0;
+    const last = persisted ? new Date(persisted.date) : fallback.last;
+    const next = persisted
+      ? new Date(last.getFullYear(), last.getMonth() + 6, last.getDate())
+      : fallback.next;
+    return {
+      last,
+      next,
+      status: next <= new Date() ? 'due' : 'ok',
+      engineer: persisted?.engineer || ENGINEERS[n % ENGINEERS.length],
+      certificate: persisted?.certificate || null,
+    };
   };
+
+  const handleInspect = (b) => {
+    if (!window.confirm(`¿Registrar la revisión semestral de ${b.name}?`)) return;
+    const record = addInspection(b.id);
+    const date = new Date(record.date);
+    setCertData({
+      building: b,
+      date,
+      next: new Date(date.getFullYear(), date.getMonth() + 6, date.getDate()),
+      engineer: record.engineer,
+      certificate: record.certificate,
+    });
+  };
+
+  const openCertificate = (b) => {
+    const info = getReviewInfo(b);
+    setCertData({
+      building: b,
+      date: info.last,
+      next: info.next,
+      engineer: info.engineer,
+      certificate: info.certificate,
+    });
+  };
+
+  const dueCount = buildings.filter(b => getReviewInfo(b).status === 'due').length;
 
   return (
     <div className="app-main">
@@ -56,7 +97,7 @@ export default function MaintenanceDashboard() {
       </div>
 
       <div className="maintenance-alerts mb-6">
-        {view === 'safety' && buildings.filter(b => getSafetyStatus(b.id) === 'due').length > 0 && (
+        {view === 'safety' && dueCount > 0 && (
           <div className="alert-banner alert-warning fade-in">
             <AlertCircle size={18} />
             <div>
@@ -115,9 +156,8 @@ export default function MaintenanceDashboard() {
         <div className="safety-grid-wrap fade-in">
           <div className="grid-3">
             {filtered.slice(0, 15).map(b => {
-              const status = getSafetyStatus(b.id);
-              const { last, next } = getReviewDates(b.id);
-              const engineer = ENGINEERS[(parseInt(b.id.replace('b', ''), 10) || 0) % ENGINEERS.length];
+              const info = getReviewInfo(b);
+              const status = info.status;
               return (
                 <div key={b.id} className={`safety-card ${status === 'due' ? 'due' : ''}`}>
                   <div className="flex justify-between items-start mb-3">
@@ -135,24 +175,63 @@ export default function MaintenanceDashboard() {
                   <div className="safety-details text-xs space-y-2">
                     <div className="flex justify-between border-b pb-1">
                       <span>Última Rev. Ingeniería:</span>
-                      <span className="font-bold">{fmtMonth(last)}</span>
+                      <span className="font-bold">{fmtMonth(info.last)}</span>
                     </div>
                     <div className="flex justify-between border-b pb-1">
                       <span>Vencimiento:</span>
-                      <span className="font-bold text-red">{fmtMonth(next)}</span>
+                      <span className="font-bold text-red">{fmtMonth(info.next)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span>Ingeniero Resp.:</span>
-                      <span>{engineer}</span>
+                      <span>{info.engineer}</span>
                     </div>
                   </div>
                   
-                  <button className={`btn w-full mt-4 btn-sm ${status === 'due' ? 'btn-primary' : 'btn-ghost border'}`}>
-                    {status === 'due' ? 'Iniciar Revisión Semestral' : 'Ver Certificado Digital'}
-                  </button>
+                  {status === 'due' ? (
+                    <button className="btn w-full mt-4 btn-sm btn-primary" onClick={() => handleInspect(b)}>
+                      Iniciar Revisión Semestral
+                    </button>
+                  ) : info.certificate ? (
+                    <button className="btn w-full mt-4 btn-sm btn-ghost border" onClick={() => openCertificate(b)}>
+                      Ver Certificado Digital
+                    </button>
+                  ) : (
+                    <button className="btn w-full mt-4 btn-sm btn-ghost border" onClick={() => handleInspect(b)}>
+                      Registrar Revisión
+                    </button>
+                  )}
                 </div>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {certData && (
+        <div className="modal-overlay" onClick={() => setCertData(null)}>
+          <div className="modal" style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
+            <div className="modal-title mb-4">Certificado de Revisión</div>
+            <div className="font-bold">{certData.building.name}</div>
+            <div className="text-xs text-muted mb-4">{certData.building.neighborhood}</div>
+            <div className="safety-details text-xs space-y-2 mb-4">
+              <div className="flex justify-between border-b pb-1">
+                <span>Certificado N°</span>
+                <span className="font-bold">{certData.certificate}</span>
+              </div>
+              <div className="flex justify-between border-b pb-1">
+                <span>Fecha</span>
+                <span className="font-bold">{fmtMonth(certData.date)}</span>
+              </div>
+              <div className="flex justify-between border-b pb-1">
+                <span>Próximo vencimiento</span>
+                <span className="font-bold">{fmtMonth(certData.next)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Ingeniero</span>
+                <span>{certData.engineer}</span>
+              </div>
+            </div>
+            <button className="btn btn-primary w-full" onClick={() => setCertData(null)}>Cerrar</button>
           </div>
         </div>
       )}

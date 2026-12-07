@@ -52,4 +52,26 @@ describe('AppContext - flujo de herramientas', () => {
     expect(claim.status).toBe('pending');
     expect(claim.technicianId).toBeNull();
   });
+
+  it('registra y recupera la última inspección de mantenimiento', () => {
+    const { result } = renderHook(() => useApp(), { wrapper });
+
+    expect(result.current.getLastInspection('b001')).toBeNull();
+
+    let first;
+    act(() => {
+      first = result.current.addInspection('b001');
+    });
+
+    expect(result.current.inspections).toHaveLength(1);
+    expect(result.current.getLastInspection('b001').id).toBe(first.id);
+    expect(first.certificate).toMatch(/^CERT-\d{4}-\d{4}$/);
+
+    act(() => {
+      result.current.addInspection('b002', { engineer: 'Ing. Laura P.' });
+    });
+
+    expect(result.current.getLastInspection('b002').engineer).toBe('Ing. Laura P.');
+    expect(result.current.getLastInspection('b001').id).toBe(first.id);
+  });
 });

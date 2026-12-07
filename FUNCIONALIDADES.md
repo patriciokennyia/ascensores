@@ -63,7 +63,7 @@ Rutas protegidas:
 ## 5. Persistencia de datos
 
 - Claves en `localStorage` con prefijo y versión: `drp:<nombre>:v2`.
-- Se persisten: `session`, `claims`, `tools`, `toolMovements`, `problems`, `dismissedAlerts`.
+- Se persisten: `session`, `claims`, `tools`, `toolMovements`, `problems`, `dismissedAlerts`, `inspections`.
 - Botón **“Reiniciar datos de demo”** en la pantalla de login: borra todas las claves `drp:*` y vuelve al seed.
 - Cambiar la constante `VERSION` en `src/lib/storage.js` invalida datos viejos (útil al cambiar el seed).
 
@@ -90,6 +90,9 @@ Rutas protegidas:
 
 **Informe (`report`)**
 - `fault`, `category`, `unit`, `photos[]`, `notes`, `signature`, `signedBy`, `noSignatureReason`, `needsBudget`.
+
+**Inspección (`inspection`)**
+- `id`, `buildingId`, `date`, `engineer`, `certificate`, `notes`.
 
 ## 7. Flujos funcionales
 
@@ -133,8 +136,11 @@ Rutas protegidas:
 
 ### 7.7 Mantenimiento y seguridad
 - Vista de abono mensual (grilla anual por edificio).
-- Revisiones semestrales de ingeniería: estado *al día* / *programar*, fechas de última revisión/vencimiento e ingeniero responsable (derivados de forma determinística).
+- Revisiones semestrales de ingeniería: estado *al día* / *programar*.
+- **Iniciar/Registrar revisión:** guarda una inspección persistente con fecha, ingeniero y número de certificado, y recalcula el vencimiento a 6 meses.
+- **Ver certificado digital:** abre el detalle (n° de certificado, fecha, vencimiento, ingeniero).
 - Búsqueda por edificio o barrio.
+- Los edificios sin inspección registrada usan una programación de referencia determinística; al registrar una revisión manda la fecha real.
 
 ### 7.8 Rendimiento
 - Matriz técnico × tipo de problema con promedios de los últimos 6 meses (desde remitos cerrados).
@@ -159,13 +165,13 @@ Rutas protegidas:
 - **Facturar** sólo afecta remitos existentes y guarda importe.
 - **Reagendar** limpia técnico y timestamps y fija fecha para el día siguiente.
 - **Generar presupuesto** vincula `quoteId` al reclamo.
+- **Registrar revisión** crea una inspección persistente con certificado y vencimiento a 6 meses.
 
 ## 9. Limitaciones conocidas
 
 - Sin backend: los datos viven en el navegador; no hay multiusuario real.
 - Login sin contraseña; RBAC sólo en cliente (no es seguridad real).
 - Fotos y firma se guardan como data URLs en `localStorage` (pueden ocupar espacio).
-- Mantenimiento usa datos derivados/demostrativos, no inspecciones persistidas.
 - Los datos semilla usan fechas relativas al momento de carga.
 - 6 vulnerabilidades `high` reportadas por `npm audit` en dependencias (revisar antes de producción).
 
@@ -177,9 +183,9 @@ Configuradas con Vitest + jsdom + Testing Library (`vite.config.js`, `src/test/s
 |---|---|
 | `src/lib/storage.test.js` | load/save/remove/clearAll, prefijo y versión |
 | `src/data/claims.test.js` | integridad del seed: ids únicos, referencias válidas, estados y casos clave |
-| `src/context/AppContext.test.jsx` | herramientas al asignar/liberar/cerrar y reagendado |
+| `src/context/AppContext.test.jsx` | herramientas al asignar/liberar/cerrar, reagendado e inspecciones |
 
-Ejecutar: `npm run test:run` → **12 tests**.
+Ejecutar: `npm run test:run` → **13 tests**.
 
 ## 11. Checklist QA manual
 
@@ -220,6 +226,8 @@ Ejecutar: `npm run test:run` → **12 tests**.
 - [ ] Alternar vistas Abono / Seguridad.
 - [ ] Búsqueda filtra por nombre y barrio.
 - [ ] Fechas y estado *programar* son coherentes.
+- [ ] Registrar revisión guarda certificado y la persiste al recargar.
+- [ ] Ver certificado muestra número, fecha, vencimiento e ingeniero.
 
 ### Rendimiento
 - [ ] Promedios corresponden a reclamos cerrados.

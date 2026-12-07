@@ -20,6 +20,7 @@ export function AppProvider({ children }) {
   const [tools, setTools] = usePersistentState('tools', initialTools);
   const [toolMovements, setToolMovements] = usePersistentState('toolMovements', initialToolMovements);
   const [problems, setProblems] = usePersistentState('problems', DEFAULT_PROBLEMS);
+  const [inspections, setInspections] = usePersistentState('inspections', []);
 
   const addClaim = useCallback((claimData) => {
     const newClaim = {
@@ -271,6 +272,26 @@ export function AppProvider({ children }) {
     return count > 0 ? Math.round(total / count) : 45; // 45 min default
   }, [getPerformanceData]);
 
+  const addInspection = useCallback((buildingId, data = {}) => {
+    const now = new Date();
+    const record = {
+      id: `insp${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      buildingId,
+      date: now.toISOString(),
+      engineer: data.engineer || 'Ing. Roberto M.',
+      certificate: `CERT-${now.getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`,
+      notes: data.notes || '',
+    };
+    setInspections(prev => [record, ...prev]);
+    return record;
+  }, []);
+
+  const getLastInspection = useCallback((buildingId) => {
+    return inspections
+      .filter(i => i.buildingId === buildingId)
+      .sort((a, b) => new Date(b.date) - new Date(a.date))[0] || null;
+  }, [inspections]);
+
   return (
     <AppContext.Provider value={{
       claims,
@@ -285,6 +306,9 @@ export function AppProvider({ children }) {
       addProblemType,
       getPerformanceData,
       getGlobalProblemDuration,
+      inspections,
+      addInspection,
+      getLastInspection,
       tools,
       toolMovements,
       moveTool,
