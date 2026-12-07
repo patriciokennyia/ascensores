@@ -16,6 +16,9 @@ export default function QuotesDashboard() {
 
   // Claims that need budget and are finished/onsite
   const pendingQuotes = claims.filter(c => c.report?.needsBudget && !c.quoteId);
+  const emittedQuotes = claims
+    .filter(c => c.quote)
+    .sort((a, b) => new Date(b.quote.generatedAt) - new Date(a.quote.generatedAt));
 
   const filtered = pendingQuotes.filter(c => {
     const b = getBuildingById(c.buildingId);
@@ -69,6 +72,10 @@ export default function QuotesDashboard() {
           <div className="stat-pill">
             <span className="stat-label">Pendientes</span>
             <span className="stat-val text-amber">{pendingQuotes.length}</span>
+          </div>
+          <div className="stat-pill">
+            <span className="stat-label">Emitidos</span>
+            <span className="stat-val" style={{ color: 'var(--green)' }}>{emittedQuotes.length}</span>
           </div>
         </div>
       </div>
@@ -194,6 +201,52 @@ export default function QuotesDashboard() {
         </div>
       </div>
 
+      {emittedQuotes.length > 0 && (
+        <div className="mt-6">
+          <div className="section-title mb-3">Presupuestos emitidos</div>
+          <div className="billing-done-table">
+            <table className="history-table">
+              <thead>
+                <tr>
+                  <th>N°</th>
+                  <th>Edificio</th>
+                  <th>Modelo</th>
+                  <th>Fecha</th>
+                  <th>Total</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {emittedQuotes.map(c => {
+                  const b = getBuildingById(c.buildingId);
+                  return (
+                    <tr key={c.id} className="history-row">
+                      <td className="history-date">{c.quote.number}</td>
+                      <td className="history-problem">{b?.name || '—'}</td>
+                      <td className="text-secondary text-sm">{c.quote.templateName}</td>
+                      <td className="history-date">
+                        {format(new Date(c.quote.generatedAt), 'dd/MM/yy')}
+                      </td>
+                      <td><span className="history-time">${c.quote.total.toLocaleString('es-AR')}</span></td>
+                      <td>
+                        <button
+                          className="btn btn-ghost border"
+                          style={{ padding: '6px 10px' }}
+                          onClick={() => setPrintData({ claim: c, quote: c.quote })}
+                          title="Imprimir presupuesto"
+                        >
+                          <Printer size={14} />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {printData && (
         <PrintDocument
           type="presupuesto"
@@ -204,7 +257,7 @@ export default function QuotesDashboard() {
       )}
 
       <style>{`
-        .grid-layout { display: grid; grid-template-columns: 320px 1fr; gap: 24px; height: calc(100vh - 200px); }
+        .grid-layout { display: grid; grid-template-columns: 320px 1fr; gap: 24px; min-height: calc(100vh - 260px); }
         .list-section { display: flex; flex-direction: column; overflow-y: auto; padding-right: 8px; }
         .quotes-list { display: flex; flex-direction: column; gap: 12px; }
         .quote-item-card { 
@@ -254,6 +307,20 @@ export default function QuotesDashboard() {
         .empty-state { text-align: center; padding: 40px; color: var(--text-muted); font-size: 0.9rem; }
         
         input[type="range"] { accent-color: var(--amber); }
+
+        .stats-mini { display: flex; gap: 10px; }
+        .stat-pill { background: white; border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; min-width: 90px; text-align: center; }
+        .stat-label { display: block; font-size: 0.65rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+        .stat-val { display: block; font-family: var(--font-display); font-size: 1.4rem; font-weight: 900; line-height: 1.1; margin-top: 4px; }
+
+        .billing-done-table { border: 1px solid var(--border); border-radius: var(--radius-lg); overflow-x: auto; background: white; }
+        .history-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        .history-table th { text-align: left; padding: 12px 14px; font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); background: var(--bg-raised); border-bottom: 1px solid var(--border); }
+        .history-row td { padding: 12px 14px; border-bottom: 1px solid var(--border-light); vertical-align: middle; }
+        .history-row:last-child td { border-bottom: none; }
+        .history-date { white-space: nowrap; color: var(--text-secondary); font-size: 0.8rem; }
+        .history-problem { font-weight: 600; }
+        .history-time { font-weight: 700; color: var(--text-primary); }
       `}</style>
     </div>
   );
