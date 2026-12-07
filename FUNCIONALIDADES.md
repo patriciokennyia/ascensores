@@ -260,10 +260,12 @@ Ejecutar: `npm run test:run` → **15 tests** (unitarios) y `npm run test:e2e` �
 
 ## 12. Backlog sugerido
 
+**Pendiente (requiere backend / decisiones de arquitectura)**
 - Backend + autenticación real y RBAC en servidor.
 - Sincronización y bloqueo de edición concurrente.
 - Adjuntos en almacenamiento externo (no `localStorage`).
-- Persistir inspecciones de mantenimiento y certificados.
-- Exportación de remitos/presupuestos (PDF). *(implementado)*
+
+**Completado**
 - Persistir inspecciones de mantenimiento y certificados. *(implementado)*
-- Mantener dependencias actualizadas y revisar `npm audit` periódicamente.
+- Exportación de remitos/presupuestos (PDF). *(implementado)*
+- Mantener dependencias actualizadas y revisar `npm audit` periódicamente. *(implementado)*
