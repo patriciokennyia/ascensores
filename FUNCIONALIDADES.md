@@ -66,6 +66,7 @@ Rutas protegidas:
 - Claves en `localStorage` con prefijo y versión: `drp:<nombre>:v2`.
 - Se persisten: `session`, `claims`, `tools`, `toolMovements`, `problems`, `dismissedAlerts`, `inspections`.
 - Botón **“Reiniciar datos de demo”** en la pantalla de login: borra todas las claves `drp:*` y vuelve al seed.
+- **Exportar/Importar backup** (JSON) desde el login: permite guardar y restaurar el estado local de la demo.
 - Cambiar la constante `VERSION` en `src/lib/storage.js` invalida datos viejos (útil al cambiar el seed).
 
 ## 6. Modelo de datos
@@ -198,6 +199,7 @@ Ejecutar: `npm run test:run` → **13 tests**.
 - [ ] La sesión persiste al recargar.
 - [ ] Cerrar sesión vuelve al login.
 - [ ] “Reiniciar datos de demo” restaura el seed.
+- [ ] Exportar backup descarga un JSON y al importarlo restaura el estado.
 
 ### Despacho
 - [ ] Crear reclamo normal y crítico.

@@ -1,16 +1,50 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { useAuth, USERS, ROLES } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import { clearAll } from '../lib/storage';
+import { clearAll, exportAll, importAll } from '../lib/storage';
 
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const fileRef = useRef(null);
 
   const handleReset = () => {
-    if (window.confirm('¿Reiniciar todos los datos de la demo? Se perderán los cambios locales.')) {
+    if (window.confirm('��Reiniciar todos los datos de la demo? Se perderǭn los cambios locales.')) {
       clearAll();
       window.location.reload();
+    }
+  };
+
+  const handleExport = () => {
+    const snapshot = exportAll();
+    if (!snapshot) return;
+    const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `drp-demo-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportClick = () => fileRef.current?.click();
+
+  const handleImport = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const payload = JSON.parse(text);
+      if (!window.confirm('Importar este backup reemplazará los datos locales actuales. ¿Continuar?')) return;
+      const ok = importAll(payload);
+      if (!ok) {
+        window.alert('El archivo no es un backup válido de DRP.');
+        return;
+      }
+      window.location.reload();
+    } catch {
+      window.alert('No se pudo leer el archivo.');
     }
   };
 
@@ -78,10 +112,19 @@ export default function Login() {
         </div>
 
         <div className="login-footer">
-          Demo MVP v1.0 · Datos simulados · © 2024 DRP Ascensores
-          <button type="button" className="login-reset" onClick={handleReset}>
-            Reiniciar datos de demo
-          </button>
+          Demo MVP v1.0 �� Datos simulados �� �� 2024 DRP Ascensores
+          <div className="login-footer-actions">
+            <button type="button" className="login-reset" onClick={handleExport}>
+              Exportar backup
+            </button>
+            <button type="button" className="login-reset" onClick={handleImportClick}>
+              Importar backup
+            </button>
+            <button type="button" className="login-reset" onClick={handleReset}>
+              Reiniciar datos de demo
+            </button>
+          </div>
+          <input ref={fileRef} type="file" accept="application/json,.json" onChange={handleImport} style={{ display: 'none' }} />
         </div>
       </div>
 
@@ -237,9 +280,9 @@ export default function Login() {
           margin-top: 32px;
           letter-spacing: 0.04em;
         }
+        .login-footer-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
         .login-reset {
-          display: block;
-          margin: 10px auto 0;
+          display: inline-block;
           padding: 6px 12px;
           background: none;
           border: 1px dashed var(--border-light);

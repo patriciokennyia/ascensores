@@ -49,3 +49,43 @@ export function clearAll() {
     return;
   }
 }
+
+export function exportAll() {
+  if (!isBrowser()) return null;
+  try {
+    const prefix = `${PREFIX}:`;
+    const data = {};
+    Object.keys(window.localStorage)
+      .filter((key) => key.startsWith(prefix))
+      .forEach((key) => {
+        const raw = window.localStorage.getItem(key);
+        if (raw !== null) data[key] = JSON.parse(raw);
+      });
+    return {
+      app: 'drp-ascensores',
+      exportedAt: new Date().toISOString(),
+      version: VERSION,
+      data,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function importAll(payload) {
+  if (!isBrowser()) return false;
+  try {
+    const data = payload?.data;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+    const prefix = `${PREFIX}:`;
+    clearAll();
+    Object.entries(data).forEach(([key, value]) => {
+      if (typeof key === 'string' && key.startsWith(prefix)) {
+        window.localStorage.setItem(key, JSON.stringify(value));
+      }
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
