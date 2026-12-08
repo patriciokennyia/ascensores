@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/patriciokennyia/ascensores/actions/workflows/ci.yml/badge.svg)](https://github.com/patriciokennyia/ascensores/actions/workflows/ci.yml)
 
+**Demo online (modo demo):** https://patriciokennyia.github.io/ascensores/
+
 Aplicación de gestión de servicio técnico de ascensores: despacho de reclamos (Kanban), vista móvil del técnico con ciclo de vida del trabajo, informes con fotos y firma, remitos digitales, facturación, presupuestos, stock de herramientas y mantenimiento/inspecciones semestrales.
 
 Tiene **dos modos**:
