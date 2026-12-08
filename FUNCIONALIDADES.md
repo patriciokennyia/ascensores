@@ -4,26 +4,31 @@
 
 Aplicación de gestión de servicio técnico de ascensores. Permite despachar reclamos a técnicos, registrar el trabajo de campo (llegada, informe, fotos, firma), generar remitos digitales y controlar facturación, presupuestos, stock de herramientas y mantenimiento de edificios.
 
-Es una **demo 100% frontend** (sin backend) con **persistencia local** en el navegador. Pensada para validar flujos y experiencia de uso, no para producción.
+Tiene **dos modos**: un **modo servidor** (Express + SQLite + JWT) que es la fuente de verdad y aplica control de acceso por rol (RBAC), y un **modo demo** local (localStorage) que actúa como fallback cuando la API no está disponible. Pensada para validar flujos y experiencia de uso, no para producción.
 
 ## 2. Stack y ejecución
 
-- **React 19 + Vite 8** (JavaScript, `checkJs` desactivado).
-- **React Router 7**, **@hello-pangea/dnd** (Kanban), **date-fns**, **lucide-react**, **react-signature-canvas**.
-- **Tests:** Vitest 5 + Testing Library + jsdom; smoke E2E con Playwright.
-- Datos semilla: 65 edificios, 3 tǸcnicos, 5 herramientas, 14 reclamos representativos.
+- **Frontend:** React 19 + Vite 8 (JavaScript, `checkJs` desactivado).
+- **Librerías:** React Router 7, **@hello-pangea/dnd** (Kanban), **date-fns**, **lucide-react**, **react-signature-canvas**.
+- **Backend:** Express 5, **better-sqlite3** (SQLite), **jsonwebtoken** (JWT), **bcryptjs** (hash de contraseñas), **cors**.
+- **Tests:** Vitest 5 + Testing Library + jsdom; smoke E2E con Playwright (corre en modo demo y en modo servidor).
+- Datos semilla: 65 edificios, 3 técnicos, 5 herramientas, 14 reclamos representativos.
 
 Comandos:
 
 ```bash
 npm install
-npm run dev        # desarrollo
+npm run dev        # solo frontend (modo demo si no hay API)
+npm run server     # solo API (Express + SQLite en :4000)
+npm run dev:all    # frontend + API juntos (modo servidor)
 npm run build      # build de producción (tsc + vite build)
 npm run typecheck  # chequeo de tipos
 npm run test:run   # tests automatizados (unitarios)
 npm run test:e2e   # smoke E2E (Playwright)
 npm test           # tests en watch
 ```
+
+Variables de entorno del servidor: `PORT` (default 4000), `JWT_SECRET`, `JWT_EXPIRES_IN`, `CORS_ORIGIN`, `DB_PATH`, `DEMO_PASSWORD`. Del frontend: `VITE_API_URL` (default `http://localhost:4000/api`).
 
 ## 3. Alcance del demo
 
@@ -41,14 +46,14 @@ npm test           # tests en watch
 - Mantenimiento / inspecciones semestrales.
 - Alertas críticas (personas encerradas).
 
-**No incluido (por ser demo)**
-- Backend, base de datos y sincronización entre dispositivos.
-- Autenticación real con contraseña (el login es selección de perfil).
-- Seguridad de servidor: el control de acceso por rol es solo del lado cliente.
+**Fuera de alcance / limitado (demo)**
+- Sincronización en tiempo real y bloqueo de edición concurrente entre dispositivos.
+- Endurecimiento de seguridad para producción (JWT secret propio, rate limiting, HTTPS, refresh de tokens).
+- El login se valida en el servidor y la API aplica RBAC, pero el filtrado de rutas del frontend es sólo de UI (defensa en profundidad).
 
 ## 4. Roles y acceso
 
-No hay contraseña: en la pantalla de acceso se elige un perfil.
+En la pantalla de acceso se elige un perfil y se ingresa una contraseña. En modo servidor se valida contra la API (hash `bcrypt` + JWT) y se aplica RBAC; la contraseña demo de todos los perfiles es **`demo1234`**. Si la API no está disponible, el ingreso cae al modo demo local.
 
 | Perfil | Rol interno | Técnico asociado | Descripción |
 |---|---|---|---|
@@ -62,13 +67,40 @@ Rutas protegidas:
 - Admin/super_admin: `/admin`, `/historial`, `/facturacion`, `/mantenimiento`, `/rendimiento`, `/stock`, `/presupuestos`.
 - Técnico: `/tecnico`.
 
-## 5. Persistencia de datos
+## 5. Persistencia de datos y backend
 
-- Claves en `localStorage` con prefijo y versión: `drp:<nombre>:v2`.
-- Se persisten: `session`, `claims`, `tools`, `toolMovements`, `problems`, `dismissedAlerts`, `inspections`.
-- Botón **“Reiniciar datos de demo”** en la pantalla de login: borra todas las claves `drp:*` y vuelve al seed.
-- **Exportar/Importar backup** (JSON) desde el login: permite guardar y restaurar el estado local de la demo.
-- Cambiar la constante `VERSION` en `src/lib/storage.js` invalida datos viejos (útil al cambiar el seed).
+### 5.1 Modo servidor (fuente de verdad)
+
+- API **Express 5** con datos en **SQLite** (`server/data/drp.sqlite`, gitignoreado).
+- Al arrancar, si la base está vacía se siembra desde `src/data` (reclamos, herramientas, movimientos, problemas) y se crean los usuarios con hash `bcrypt`.
+- El frontend hidrata su estado desde `GET /api/state` al iniciar sesión y cada acción se persiste vía API.
+- Modelo de almacenamiento: tabla `documents` (collection, id, data JSON, orden), lo que conserva sin cambios la forma de los objetos del frontend (informe, remito, presupuesto, etc.).
+
+**Endpoints principales** (todos requieren `Authorization: Bearer <JWT>`):
+
+| Método | Ruta | Roles |
+|---|---|---|
+| POST | `/api/auth/login` | público |
+| GET | `/api/auth/me` | autenticado |
+| GET | `/api/state` | autenticado |
+| POST | `/api/claims` | admin / super_admin |
+| PATCH | `/api/claims/:id` | admin / super_admin |
+| POST | `/api/claims/:id/assign` | admin / super_admin |
+| POST | `/api/claims/:id/transit` · `/arrive` · `/complete` · `/release` · `/schedule` | admin o técnico **dueño** del reclamo |
+| POST | `/api/claims/:id/bill` · `/quote` | admin / super_admin |
+| POST | `/api/problems` | admin / super_admin |
+| POST | `/api/inspections` | admin / super_admin |
+| POST | `/api/tools/:id/move` | autenticado |
+
+**RBAC:** el rol se toma del usuario en la base (no del cliente). Un técnico sólo puede operar reclamos donde `technicianId` coincide con el suyo; crear/asignar/facturar/presupuestar/problemas/inspecciones quedan restringidos a admin.
+
+### 5.2 Modo demo local (fallback)
+
+- Sin API disponible, el login cae a modo demo y los datos usan `localStorage`.
+- Claves con prefijo y versión: `drp:<nombre>:v2` (`session`, `claims`, `tools`, `toolMovements`, `problems`, `dismissedAlerts`, `inspections`).
+- **Reiniciar datos de demo** (login): borra las claves `drp:*` y vuelve al seed.
+- **Exportar/Importar backup** (JSON) desde el login.
+- Cambiar la constante `VERSION` en `src/lib/storage.js` invalida datos viejos.
 
 ## 6. Modelo de datos
 
@@ -101,9 +133,10 @@ Rutas protegidas:
 ## 7. Flujos funcionales
 
 ### 7.1 Acceso
-1. Elegir perfil.
-2. Redirección automática según rol (`/admin` o `/tecnico`).
-3. Sesión persistente hasta cerrar sesión o reiniciar datos.
+1. Elegir perfil e ingresar la contraseña (`demo1234` en demo).
+2. Validación en la API (modo servidor) o fallback local (modo demo).
+3. Redirección automática según rol (`/admin` o `/tecnico`).
+4. Sesión persistente (JWT + session) hasta cerrar sesión o reiniciar datos.
 
 ### 7.2 Despacho (Admin)
 - **Crear reclamo:** edificio, problema, prioridad, unidad y (opcional) herramientas.
@@ -175,9 +208,11 @@ Rutas protegidas:
 
 ## 9. Limitaciones conocidas
 
-- Sin backend: los datos viven en el navegador; no hay multiusuario real.
-- Login sin contraseña; RBAC sólo en cliente (no es seguridad real).
-- Fotos y firma se guardan como data URLs en `localStorage` (pueden ocupar espacio).
+- Un solo servidor/instancia; el token se firma con `JWT_SECRET` (usar un valor propio fuera de demo).
+- Sin bloqueo de edición concurrente ni sincronización en tiempo real entre clientes.
+- En modo servidor no se persiste el orden dentro de una columna del Kanban (sí la asignación y el estado).
+- Los errores de API se registran sólo en consola; no hay reintentos ni feedback de error en la UI.
+- Fotos y firma se guardan como data URLs (SQLite o `localStorage` según el modo) y pueden ocupar espacio.
 - Los datos semilla usan fechas relativas al momento de carga.
 - `npm audit` actual: sin vulnerabilidades reportadas (verificar antes de producción).
 
@@ -191,7 +226,7 @@ Configuradas con Vitest + jsdom + Testing Library (`vite.config.js`, `src/test/s
 | `src/data/claims.test.js` | integridad del seed: ids únicos, referencias válidas, estados y casos clave |
 | `src/context/AppContext.test.jsx` | herramientas al asignar/liberar/cerrar, reagendado e inspecciones |
 
-Ejecutar: `npm run test:run` → **15 tests** (unitarios) y `npm run test:e2e` → **5 tests** (smoke Playwright).
+Ejecutar: `npm run test:run` → **15 tests** (unitarios) y `npm run test:e2e` → **5 tests** (smoke Playwright). El E2E pasa tanto en modo demo (sin API) como en modo servidor (con la API levantada en `:4000`).
 
 ## 11. Checklist QA manual
 
@@ -260,12 +295,15 @@ Ejecutar: `npm run test:run` → **15 tests** (unitarios) y `npm run test:e2e` �
 
 ## 12. Backlog sugerido
 
-**Pendiente (requiere backend / decisiones de arquitectura)**
-- Backend + autenticación real y RBAC en servidor.
-- Sincronización y bloqueo de edición concurrente.
-- Adjuntos en almacenamiento externo (no `localStorage`).
+**Pendiente**
+- Sincronización en tiempo real y bloqueo de edición concurrente.
+- Persistir el orden de tarjetas dentro de cada columna del Kanban en modo servidor.
+- Adjuntos (fotos/firma) en almacenamiento externo en vez de data URLs.
+- Feedback de error/reintento para las llamadas a la API en la UI.
 
 **Completado**
+- Backend Express + autenticación real (bcrypt + JWT) y RBAC en servidor. *(implementado)*
+- Persistencia de reclamos, facturación, presupuestos, herramientas e inspecciones en SQLite. *(implementado)*
 - Persistir inspecciones de mantenimiento y certificados. *(implementado)*
 - Exportación de remitos/presupuestos (PDF). *(implementado)*
 - Mantener dependencias actualizadas y revisar `npm audit` periódicamente. *(implementado)*

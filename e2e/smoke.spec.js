@@ -17,6 +17,8 @@ async function resetDemo(page) {
 
 async function loginAs(page, name) {
   await page.getByRole('button', { name: new RegExp(name, 'i') }).first().click();
+  await page.locator('#login-password').fill('demo1234');
+  await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
 }
 
 test.beforeEach(async ({ page }) => {

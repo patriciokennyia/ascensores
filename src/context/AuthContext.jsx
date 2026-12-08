@@ -1,5 +1,6 @@
 import React, { createContext, useContext } from 'react';
 import { usePersistentState } from '../hooks/usePersistentState';
+import { api, setToken } from '../lib/api';
 
 const AuthContext = createContext(null);
 
@@ -60,8 +61,28 @@ export const USERS = [
 export function AuthProvider({ children }) {
   const [user, setUser] = usePersistentState('session', null);
 
-  const login = (userData) => setUser(userData);
-  const logout = () => setUser(null);
+  // Autentica contra la API. Si el servidor no responde (error de red),
+  // cae al modo demo local para no romper la demo offline.
+  const login = async (userData, password) => {
+    if (!password) throw new Error('Ingresá tu contraseña');
+    try {
+      const { token, user: apiUser } = await api.login(userData.id, password);
+      setToken(token);
+      setUser(apiUser);
+      return { mode: 'server' };
+    } catch (err) {
+      if (err.status === undefined) {
+        setUser(userData);
+        return { mode: 'demo' };
+      }
+      throw err;
+    }
+  };
+
+  const logout = () => {
+    setToken(null);
+    setUser(null);
+  };
 
   return (
     <AuthContext.Provider value={{ user, login, logout }}>

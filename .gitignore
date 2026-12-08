@@ -25,6 +25,9 @@ dist-ssr
 
 .vercel
 
+# Server local SQLite database
+server/data/
+
 # Local scratch / throwaway scripts
 scratch
 

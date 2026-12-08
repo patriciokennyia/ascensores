@@ -1,12 +1,24 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useAuth, USERS, ROLES } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { clearAll, exportAll, importAll } from '../lib/storage';
+
+const DEMO_PASSWORD = 'demo1234';
 
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const fileRef = useRef(null);
+  const passwordRef = useRef(null);
+
+  const [pendingUser, setPendingUser] = useState(null);
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (pendingUser) passwordRef.current?.focus();
+  }, [pendingUser]);
 
   const handleReset = () => {
     if (window.confirm('?Reiniciar todos los datos de la demo? Se perder?n los cambios locales.')) {
@@ -49,9 +61,31 @@ export default function Login() {
   };
 
   const handleLogin = (user) => {
-    login(user);
-    if (user.role === ROLES.TECH) navigate('/tecnico');
-    else navigate('/admin');
+    setPassword('');
+    setError('');
+    setPendingUser(user);
+  };
+
+  const closeModal = () => {
+    if (submitting) return;
+    setPendingUser(null);
+    setPassword('');
+    setError('');
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!pendingUser || submitting) return;
+    setSubmitting(true);
+    setError('');
+    try {
+      await login(pendingUser, password);
+      if (pendingUser.role === ROLES.TECH) navigate('/tecnico');
+      else navigate('/admin');
+    } catch (err) {
+      setError(err?.message || 'No se pudo iniciar sesión');
+      setSubmitting(false);
+    }
   };
 
   const admins = USERS.filter(u => u.role !== ROLES.TECH);
@@ -127,6 +161,41 @@ export default function Login() {
           <input ref={fileRef} type="file" accept="application/json,.json" onChange={handleImport} style={{ display: 'none' }} />
         </div>
       </div>
+
+      {pendingUser && (
+        <div className="login-modal-backdrop" onClick={closeModal}>
+          <form className="login-modal" onClick={(e) => e.stopPropagation()} onSubmit={handleSubmit}>
+            <div className="login-modal-user" style={{ '--user-color': pendingUser.color }}>
+              <div className="login-card-avatar">{pendingUser.avatar}</div>
+              <div>
+                <div className="login-card-name">{pendingUser.name}</div>
+                <div className="login-card-desc">{pendingUser.description}</div>
+              </div>
+            </div>
+            <label className="login-modal-label" htmlFor="login-password">Contraseña</label>
+            <input
+              id="login-password"
+              ref={passwordRef}
+              type="password"
+              className="login-modal-input"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Ingresá tu contraseña"
+              autoComplete="current-password"
+            />
+            {error && <div className="login-modal-error">{error}</div>}
+            <div className="login-modal-actions">
+              <button type="button" className="login-modal-cancel" onClick={closeModal} disabled={submitting}>
+                Cancelar
+              </button>
+              <button type="submit" className="login-modal-submit" disabled={submitting}>
+                {submitting ? 'Ingresando…' : 'Ingresar'}
+              </button>
+            </div>
+            <div className="login-modal-hint">Contraseña demo: <code>{DEMO_PASSWORD}</code></div>
+          </form>
+        </div>
+      )}
 
       <style>{`
         .login-page {
@@ -295,6 +364,97 @@ export default function Login() {
         .login-reset:hover {
           color: var(--red);
           border-color: var(--red);
+        }
+        .login-modal-backdrop {
+          position: fixed;
+          inset: 0;
+          background: rgba(0, 0, 0, 0.55);
+          backdrop-filter: blur(4px);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 24px;
+          z-index: 50;
+        }
+        .login-modal {
+          width: 100%;
+          max-width: 360px;
+          background: var(--bg-card);
+          border: 1px solid var(--border-light);
+          border-radius: var(--radius-lg);
+          padding: 22px;
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+        }
+        .login-modal-user {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          padding-bottom: 12px;
+          border-bottom: 1px solid var(--border);
+        }
+        .login-modal-label {
+          font-size: 0.72rem;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          color: var(--text-muted);
+          font-family: var(--font-display);
+        }
+        .login-modal-input {
+          background: var(--bg-raised);
+          border: 1px solid var(--border);
+          border-radius: var(--radius-sm);
+          padding: 10px 12px;
+          color: var(--text-primary);
+          font-size: 0.95rem;
+          font-family: var(--font-body);
+          outline: none;
+        }
+        .login-modal-input:focus { border-color: var(--amber); }
+        .login-modal-error {
+          color: var(--red);
+          font-size: 0.8rem;
+        }
+        .login-modal-actions {
+          display: flex;
+          gap: 8px;
+          justify-content: flex-end;
+          margin-top: 4px;
+        }
+        .login-modal-cancel,
+        .login-modal-submit {
+          padding: 9px 16px;
+          border-radius: var(--radius-sm);
+          font-size: 0.85rem;
+          font-weight: 600;
+          font-family: var(--font-body);
+          cursor: pointer;
+          transition: var(--transition);
+        }
+        .login-modal-cancel {
+          background: none;
+          border: 1px solid var(--border-light);
+          color: var(--text-muted);
+        }
+        .login-modal-cancel:hover { color: var(--text-primary); }
+        .login-modal-submit {
+          background: var(--amber);
+          border: 1px solid var(--amber);
+          color: #1a1208;
+        }
+        .login-modal-submit:disabled,
+        .login-modal-cancel:disabled { opacity: 0.6; cursor: not-allowed; }
+        .login-modal-hint {
+          font-size: 0.72rem;
+          color: var(--text-muted);
+          text-align: center;
+        }
+        .login-modal-hint code {
+          color: var(--amber);
+          font-family: var(--font-mono, monospace);
         }
       `}</style>
     </div>

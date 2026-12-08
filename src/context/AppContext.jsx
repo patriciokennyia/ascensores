@@ -1,7 +1,9 @@
-import React, { createContext, useContext, useCallback } from 'react';
+import React, { createContext, useContext, useCallback, useEffect } from 'react';
 import { initialClaims } from '../data/claims';
 import { initialTools, initialToolMovements, LOCATION_TYPES } from '../data/tools';
 import { usePersistentState } from '../hooks/usePersistentState';
+import { useAuth } from './AuthContext';
+import { api, getToken } from '../lib/api';
 
 const AppContext = createContext(null);
 
@@ -16,33 +18,108 @@ const DEFAULT_PROBLEMS = [
 ];
 
 export function AppProvider({ children }) {
+  const auth = useAuth();
+  const user = auth?.user;
+  const serverMode = Boolean(user) && Boolean(getToken());
+
   const [claims, setClaims] = usePersistentState('claims', initialClaims);
   const [tools, setTools] = usePersistentState('tools', initialTools);
   const [toolMovements, setToolMovements] = usePersistentState('toolMovements', initialToolMovements);
   const [problems, setProblems] = usePersistentState('problems', DEFAULT_PROBLEMS);
   const [inspections, setInspections] = usePersistentState('inspections', []);
 
+  const applyResult = useCallback((result) => {
+    if (!result || typeof result !== 'object') return;
+    if (result.claim) {
+      const incoming = result.claim;
+      setClaims((prev) => {
+        const idx = prev.findIndex((c) => c.id === incoming.id);
+        if (idx === -1) return [incoming, ...prev];
+        const next = [...prev];
+        next[idx] = incoming;
+        return next;
+      });
+    }
+    if (result.tools) setTools(result.tools);
+    if (result.toolMovements) setToolMovements(result.toolMovements);
+    if (result.problems) setProblems(result.problems);
+    if (result.inspections) {
+      setInspections(result.inspections);
+    } else if (result.inspection) {
+      const incoming = result.inspection;
+      setInspections((prev) => (prev.some((i) => i.id === incoming.id) ? prev : [incoming, ...prev]));
+    }
+  }, []);
+
+  const runServer = useCallback(
+    (promise) => {
+      promise.then(applyResult).catch((err) => console.error('[api]', err));
+    },
+    [applyResult],
+  );
+
+  // Al entrar en modo servidor, hidrata el estado desde la API (fuente de verdad).
+  useEffect(() => {
+    if (!serverMode) return undefined;
+    let cancelled = false;
+    api
+      .getState()
+      .then((state) => {
+        if (cancelled || !state) return;
+        if (state.claims) setClaims(state.claims);
+        if (state.tools) setTools(state.tools);
+        if (state.toolMovements) setToolMovements(state.toolMovements);
+        if (state.problems) setProblems(state.problems);
+        if (state.inspections) setInspections(state.inspections);
+      })
+      .catch((err) => console.error('[api] hydrate', err));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serverMode, user?.id]);
+
   const addClaim = useCallback((claimData) => {
+    if (serverMode) {
+      runServer(api.createClaim(claimData));
+      return undefined;
+    }
     const newClaim = {
       id: `c${Date.now()}`,
       ...claimData,
       status: 'pending',
       technicianId: null,
       timestamps: { assigned: null, arrived: null, left: null },
-      toolIds: claimData.toolIds || [], // Array of tool IDs assigned to this claim
+      toolIds: claimData.toolIds || [],
       report: null,
       remito: null,
       createdAt: new Date().toISOString(),
     };
     setClaims(prev => [newClaim, ...prev]);
     return newClaim;
-  }, []);
+  }, [serverMode, runServer]);
 
   const updateClaim = useCallback((id, updates) => {
+    if (serverMode) {
+      let promise;
+      if (updates?.status === 'transit') {
+        promise = api.transitClaim(id);
+      } else if (updates?.quote) {
+        promise = api.setQuote(id, updates.quoteId, updates.quote);
+      } else {
+        promise = api.updateClaimFields(id, updates);
+      }
+      runServer(promise);
+      return;
+    }
     setClaims(prev => prev.map(c => c.id === id ? { ...c, ...updates } : c));
-  }, []);
+  }, [serverMode, runServer]);
 
-  const moveTool = useCallback((toolId, toLocationType, toLocationId, user) => {
+  const moveTool = useCallback((toolId, toLocationType, toLocationId, currentUser) => {
+    if (serverMode) {
+      runServer(api.moveTool(toolId, toLocationType, toLocationId, currentUser));
+      return;
+    }
     const tool = tools.find(t => t.id === toolId);
     if (!tool) return;
 
@@ -53,27 +130,31 @@ export function AppProvider({ children }) {
       date: now,
       from: { ...tool.location },
       to: { type: toLocationType, id: toLocationId },
-      user: user || 'SISTEMA',
+      user: currentUser || 'SISTEMA',
     };
 
     setTools(prev => prev.map(t => t.id === toolId ? { ...t, location: { type: toLocationType, id: toLocationId, since: now } } : t));
     setToolMovements(m => [newMovement, ...m]);
-  }, [tools]);
+  }, [serverMode, runServer, tools]);
 
   const getStaleTools = useCallback(() => {
     const NOW = Date.now();
     const MAX_STAY_MS = 24 * 60 * 60 * 1000; // 24 horas por defecto
-    
+
     return tools.filter(t => {
       if (t.location.type !== LOCATION_TYPES.EDIFICIO) return false;
       if (!t.location.since) return false;
-      
+
       const stayDuration = NOW - new Date(t.location.since).getTime();
       return stayDuration > MAX_STAY_MS;
     });
   }, [tools]);
 
   const moveClaimInBoard = useCallback((claimId, toTechId, destinationIdx) => {
+    if (serverMode) {
+      runServer(api.assignClaim(claimId, toTechId ?? null));
+      return;
+    }
     const current = claims.find(c => c.id === claimId);
     if (!current) return;
 
@@ -124,9 +205,13 @@ export function AppProvider({ children }) {
     if (isNewAssignment && current.toolIds?.length) {
       current.toolIds.forEach(tId => moveTool(tId, LOCATION_TYPES.TECNICO, toTechId, 'ASIGNACION_RECLAMO'));
     }
-  }, [claims, moveTool]);
+  }, [serverMode, runServer, claims, moveTool]);
 
   const releaseClaim = useCallback((claimId) => {
+    if (serverMode) {
+      runServer(api.releaseClaim(claimId));
+      return;
+    }
     const current = claims.find(c => c.id === claimId);
     setClaims(prev => prev.map(c => {
       if (c.id !== claimId) return c;
@@ -146,9 +231,13 @@ export function AppProvider({ children }) {
         }
       });
     }
-  }, [claims, tools, moveTool]);
+  }, [serverMode, runServer, claims, tools, moveTool]);
 
   const scheduleNextDay = useCallback((claimId) => {
+    if (serverMode) {
+      runServer(api.scheduleClaim(claimId));
+      return;
+    }
     setClaims(prev => prev.map(c => {
       if (c.id !== claimId) return c;
       const tomorrow = new Date();
@@ -163,9 +252,13 @@ export function AppProvider({ children }) {
         timestamps: { ...c.timestamps, assigned: null, arrived: null },
       };
     }));
-  }, []);
+  }, [serverMode, runServer]);
 
   const markArrived = useCallback((claimId) => {
+    if (serverMode) {
+      runServer(api.arriveClaim(claimId));
+      return;
+    }
     setClaims(prev => prev.map(c => {
       if (c.id !== claimId) return c;
       return {
@@ -174,9 +267,13 @@ export function AppProvider({ children }) {
         timestamps: { ...c.timestamps, arrived: new Date().toISOString() },
       };
     }));
-  }, []);
+  }, [serverMode, runServer]);
 
   const markLeft = useCallback((claimId, reportData) => {
+    if (serverMode) {
+      runServer(api.completeClaim(claimId, reportData));
+      return;
+    }
     const current = claims.find(c => c.id === claimId);
     const now = new Date().toISOString();
     const remitoNumber = `R-2024-${String(Math.floor(1000 + Math.random() * 9000))}`;
@@ -205,18 +302,26 @@ export function AppProvider({ children }) {
         }
       });
     }
-  }, [claims, tools, moveTool]);
+  }, [serverMode, runServer, claims, tools, moveTool]);
 
   const markBilled = useCallback((claimId, amount) => {
+    if (serverMode) {
+      runServer(api.billClaim(claimId, amount));
+      return;
+    }
     setClaims(prev => prev.map(c => {
       if (c.id !== claimId || !c.remito) return c;
       return { ...c, remito: { ...c.remito, billed: true, amount } };
     }));
-  }, []);
+  }, [serverMode, runServer]);
 
   const addProblemType = useCallback((newProblem) => {
+    if (serverMode) {
+      runServer(api.addProblem({ ...newProblem, priority: newProblem.priority || 'normal' }));
+      return;
+    }
     setProblems(prev => [...prev, { ...newProblem, priority: newProblem.priority || 'normal' }]);
-  }, []);
+  }, [serverMode, runServer]);
 
   /**
    * Calcula los promedios de los últimos X meses
@@ -230,14 +335,14 @@ export function AppProvider({ children }) {
     claims.filter(c => c.status === 'done' && new Date(c.timestamps.left) > cutoff)
       .forEach(c => {
         if (!c.technicianId || !c.timestamps.arrived || !c.timestamps.left) return;
-        
+
         const duration = (new Date(c.timestamps.left) - new Date(c.timestamps.arrived)) / 60000;
-        
+
         if (!data[c.technicianId]) data[c.technicianId] = {};
         if (!data[c.technicianId][c.problem]) {
           data[c.technicianId][c.problem] = { total: 0, count: 0 };
         }
-        
+
         data[c.technicianId][c.problem].total += duration;
         data[c.technicianId][c.problem].count += 1;
       });
@@ -250,7 +355,7 @@ export function AppProvider({ children }) {
         averages[techId][prob] = Math.round(data[techId][prob].total / data[techId][prob].count);
       });
     });
-    
+
     return averages;
   }, [claims]);
 
@@ -261,14 +366,14 @@ export function AppProvider({ children }) {
     const data = getPerformanceData();
     let total = 0;
     let count = 0;
-    
+
     Object.values(data).forEach(techProblems => {
       if (techProblems[problemValue]) {
         total += techProblems[problemValue];
         count += 1;
       }
     });
-    
+
     return count > 0 ? Math.round(total / count) : 45; // 45 min default
   }, [getPerformanceData]);
 
@@ -283,8 +388,11 @@ export function AppProvider({ children }) {
       notes: data.notes || '',
     };
     setInspections(prev => [record, ...prev]);
+    if (serverMode) {
+      api.addInspection(record).catch((err) => console.error('[api]', err));
+    }
     return record;
-  }, []);
+  }, [serverMode]);
 
   const getLastInspection = useCallback((buildingId) => {
     return inspections
