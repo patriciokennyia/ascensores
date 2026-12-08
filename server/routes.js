@@ -43,7 +43,7 @@ dataRouter.patch(
 dataRouter.post(
   '/claims/:id/assign',
   adminOnly,
-  handle((req) => logic.assignClaim(req.params.id, req.body?.technicianId ?? null)),
+  handle((req) => logic.assignClaim(req.params.id, req.body?.technicianId ?? null, req.body?.order)),
 );
 
 dataRouter.post(

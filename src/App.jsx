@@ -35,11 +35,19 @@ function ProtectedRoute({ children, roles }) {
 
 export default function App() {
   const { user } = useAuth();
-  const { claims } = useApp();
+  const { claims, apiError, clearApiError } = useApp();
 
   return (
     <div className="app-layout">
       <Navbar />
+      {apiError && (
+        <div className="api-toast" role="alert">
+          <span className="api-toast-msg">{apiError}</span>
+          <button type="button" className="api-toast-close" onClick={clearApiError} aria-label="Cerrar aviso">
+            ×
+          </button>
+        </div>
+      )}
       {user && (user.role === ROLES.ADMIN || user.role === ROLES.SUPER_ADMIN) && (
         <PriorityBell claims={claims} />
       )}

@@ -55,10 +55,10 @@ export const api = {
     apiRequest('/claims', { method: 'POST', body: JSON.stringify(data) }),
   updateClaimFields: (id, updates) =>
     apiRequest(`/claims/${id}`, { method: 'PATCH', body: JSON.stringify(updates) }),
-  assignClaim: (id, technicianId) =>
+  assignClaim: (id, technicianId, order) =>
     apiRequest(`/claims/${id}/assign`, {
       method: 'POST',
-      body: JSON.stringify({ technicianId }),
+      body: JSON.stringify({ technicianId, order }),
     }),
   transitClaim: (id) => apiRequest(`/claims/${id}/transit`, { method: 'POST' }),
   arriveClaim: (id) => apiRequest(`/claims/${id}/arrive`, { method: 'POST' }),

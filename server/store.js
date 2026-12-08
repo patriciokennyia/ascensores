@@ -67,6 +67,14 @@ export function remove(collection, id) {
   db.prepare('DELETE FROM documents WHERE collection = ? AND id = ?').run(collection, id);
 }
 
+export function setOrder(collection, ids) {
+  const stmt = db.prepare('UPDATE documents SET ord = ? WHERE collection = ? AND id = ?');
+  const run = db.transaction((list) => {
+    list.forEach((id, index) => stmt.run(index, collection, id));
+  });
+  run(ids);
+}
+
 function count(collection) {
   return db.prepare('SELECT COUNT(*) AS n FROM documents WHERE collection = ?').get(collection).n;
 }

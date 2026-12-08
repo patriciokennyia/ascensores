@@ -1,4 +1,4 @@
-import { list, get, insert, update } from './store.js';
+import { list, get, insert, update, setOrder } from './store.js';
 
 const LOC = { TECNICO: 'tecnico', EDIFICIO: 'edificio', OFICINA: 'oficina' };
 
@@ -106,7 +106,7 @@ export function updateClaimFields(id, updates) {
   return { claim };
 }
 
-export function assignClaim(id, technicianId) {
+export function assignClaim(id, technicianId, order) {
   const claim = getClaimOrThrow(id);
   const previousTech = claim.technicianId;
   const isNewAssignment = Boolean(technicianId) && previousTech !== technicianId;
@@ -136,6 +136,10 @@ export function assignClaim(id, technicianId) {
     } else if (!technicianId && previousTech) {
       returnTools(claim, previousTech, 'LIBERACION_RECLAMO');
     }
+  }
+
+  if (Array.isArray(order) && order.length) {
+    setOrder('claims', order);
   }
 
   return { claim, ...toolsState() };

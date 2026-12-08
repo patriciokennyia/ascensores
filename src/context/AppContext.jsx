@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useCallback, useEffect } from 'react';
+import React, { createContext, useContext, useCallback, useEffect, useState } from 'react';
 import { initialClaims } from '../data/claims';
 import { initialTools, initialToolMovements, LOCATION_TYPES } from '../data/tools';
 import { usePersistentState } from '../hooks/usePersistentState';
@@ -17,6 +17,49 @@ const DEFAULT_PROBLEMS = [
   { value: 'Otros', priority: 'normal', icon: '📋' },
 ];
 
+// Reordena/actualiza la tarjeta en el tablero. Puro: no muta la lista original.
+function reorderClaims(prev, claimId, toTechId, destinationIdx) {
+  const claim = prev.find(c => c.id === claimId);
+  if (!claim) return prev;
+
+  const assignmentChanged = Boolean(toTechId) && claim.technicianId !== toTechId;
+  const updatedClaim = {
+    ...claim,
+    technicianId: toTechId,
+    status: toTechId ? (assignmentChanged || claim.status === 'pending' ? 'assigned' : claim.status) : 'pending',
+    timestamps: {
+      ...claim.timestamps,
+      assigned: toTechId
+        ? (assignmentChanged ? new Date().toISOString() : claim.timestamps.assigned || new Date().toISOString())
+        : null,
+      arrived: assignmentChanged || !toTechId ? null : claim.timestamps.arrived,
+      left: assignmentChanged || !toTechId ? null : claim.timestamps.left,
+    },
+  };
+
+  const without = prev.filter(c => c.id !== claimId);
+  const colPredicate = toTechId === null ? (c) => !c.technicianId || c.status === 'pending' : (c) => c.technicianId === toTechId;
+  const colClaims = without.filter(colPredicate);
+
+  let insertIdx;
+  if (destinationIdx === 0) {
+    insertIdx = without.findIndex(colPredicate);
+    if (insertIdx === -1) insertIdx = without.length;
+  } else {
+    const sibling = colClaims[destinationIdx - 1];
+    if (sibling) {
+      insertIdx = without.findIndex(c => c.id === sibling.id) + 1;
+    } else {
+      const lastOfColumnIdx = without.reduce((lastIdx, c, i) => (colPredicate(c) ? i : lastIdx), -1);
+      insertIdx = lastOfColumnIdx + 1;
+    }
+  }
+
+  const newList = [...without];
+  newList.splice(insertIdx, 0, updatedClaim);
+  return newList;
+}
+
 export function AppProvider({ children }) {
   const auth = useAuth();
   const user = auth?.user;
@@ -27,6 +70,7 @@ export function AppProvider({ children }) {
   const [toolMovements, setToolMovements] = usePersistentState('toolMovements', initialToolMovements);
   const [problems, setProblems] = usePersistentState('problems', DEFAULT_PROBLEMS);
   const [inspections, setInspections] = usePersistentState('inspections', []);
+  const [apiError, setApiError] = useState(null);
 
   const applyResult = useCallback((result) => {
     if (!result || typeof result !== 'object') return;
@@ -53,7 +97,12 @@ export function AppProvider({ children }) {
 
   const runServer = useCallback(
     (promise) => {
-      promise.then(applyResult).catch((err) => console.error('[api]', err));
+      promise
+        .then(applyResult)
+        .catch((err) => {
+          console.error('[api]', err);
+          setApiError(err?.message || 'No se pudo conectar con el servidor');
+        });
     },
     [applyResult],
   );
@@ -72,7 +121,10 @@ export function AppProvider({ children }) {
         if (state.problems) setProblems(state.problems);
         if (state.inspections) setInspections(state.inspections);
       })
-      .catch((err) => console.error('[api] hydrate', err));
+      .catch((err) => {
+        console.error('[api] hydrate', err);
+        setApiError(err?.message || 'No se pudo cargar el estado desde el servidor');
+      });
     return () => {
       cancelled = true;
     };
@@ -151,56 +203,19 @@ export function AppProvider({ children }) {
   }, [tools]);
 
   const moveClaimInBoard = useCallback((claimId, toTechId, destinationIdx) => {
-    if (serverMode) {
-      runServer(api.assignClaim(claimId, toTechId ?? null));
-      return;
-    }
     const current = claims.find(c => c.id === claimId);
     if (!current) return;
 
+    if (serverMode) {
+      const newList = reorderClaims(claims, claimId, toTechId ?? null, destinationIdx);
+      setClaims(newList);
+      runServer(api.assignClaim(claimId, toTechId ?? null, newList.map(c => c.id)));
+      return;
+    }
+
     const isNewAssignment = Boolean(toTechId) && current.technicianId !== toTechId;
 
-    setClaims(prev => {
-      const claim = prev.find(c => c.id === claimId);
-      if (!claim) return prev;
-
-      const assignmentChanged = Boolean(toTechId) && claim.technicianId !== toTechId;
-      const updatedClaim = {
-        ...claim,
-        technicianId: toTechId,
-        status: toTechId ? (assignmentChanged || claim.status === 'pending' ? 'assigned' : claim.status) : 'pending',
-        timestamps: {
-          ...claim.timestamps,
-          assigned: toTechId
-            ? (assignmentChanged ? new Date().toISOString() : claim.timestamps.assigned || new Date().toISOString())
-            : null,
-          arrived: assignmentChanged || !toTechId ? null : claim.timestamps.arrived,
-          left: assignmentChanged || !toTechId ? null : claim.timestamps.left,
-        },
-      };
-
-      const without = prev.filter(c => c.id !== claimId);
-      const colPredicate = toTechId === null ? (c) => !c.technicianId || c.status === 'pending' : (c) => c.technicianId === toTechId;
-      const colClaims = without.filter(colPredicate);
-
-      let insertIdx;
-      if (destinationIdx === 0) {
-        insertIdx = without.findIndex(colPredicate);
-        if (insertIdx === -1) insertIdx = without.length;
-      } else {
-        const sibling = colClaims[destinationIdx - 1];
-        if (sibling) {
-          insertIdx = without.findIndex(c => c.id === sibling.id) + 1;
-        } else {
-          const lastOfColumnIdx = without.reduce((lastIdx, c, i) => (colPredicate(c) ? i : lastIdx), -1);
-          insertIdx = lastOfColumnIdx + 1;
-        }
-      }
-
-      const newList = [...without];
-      newList.splice(insertIdx, 0, updatedClaim);
-      return newList;
-    });
+    setClaims(prev => reorderClaims(prev, claimId, toTechId, destinationIdx));
 
     if (isNewAssignment && current.toolIds?.length) {
       current.toolIds.forEach(tId => moveTool(tId, LOCATION_TYPES.TECNICO, toTechId, 'ASIGNACION_RECLAMO'));
@@ -389,7 +404,10 @@ export function AppProvider({ children }) {
     };
     setInspections(prev => [record, ...prev]);
     if (serverMode) {
-      api.addInspection(record).catch((err) => console.error('[api]', err));
+      api.addInspection(record).catch((err) => {
+        console.error('[api]', err);
+        setApiError(err?.message || 'No se pudo guardar la inspección');
+      });
     }
     return record;
   }, [serverMode]);
@@ -421,7 +439,9 @@ export function AppProvider({ children }) {
       toolMovements,
       moveTool,
       getStaleTools,
-      moveClaimInBoard
+      moveClaimInBoard,
+      apiError,
+      clearApiError: () => setApiError(null),
     }}>
       {children}
     </AppContext.Provider>

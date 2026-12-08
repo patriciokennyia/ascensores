@@ -11,7 +11,7 @@ Tiene **dos modos**: un **modo servidor** (Express + SQLite + JWT) que es la fue
 - **Frontend:** React 19 + Vite 8 (JavaScript, `checkJs` desactivado).
 - **Librerías:** React Router 7, **@hello-pangea/dnd** (Kanban), **date-fns**, **lucide-react**, **react-signature-canvas**.
 - **Backend:** Express 5, **better-sqlite3** (SQLite), **jsonwebtoken** (JWT), **bcryptjs** (hash de contraseñas), **cors**.
-- **Tests:** Vitest 5 + Testing Library + jsdom; smoke E2E con Playwright (corre en modo demo y en modo servidor).
+- **Tests:** Vitest 5 + Testing Library + jsdom (frontend), `node:test` (API) y smoke E2E con Playwright (corre en modo demo y en modo servidor). CI con GitHub Actions en cada push/PR.
 - Datos semilla: 65 edificios, 3 técnicos, 5 herramientas, 14 reclamos representativos.
 
 Comandos:
@@ -23,7 +23,8 @@ npm run server     # solo API (Express + SQLite en :4000)
 npm run dev:all    # frontend + API juntos (modo servidor)
 npm run build      # build de producción (tsc + vite build)
 npm run typecheck  # chequeo de tipos
-npm run test:run   # tests automatizados (unitarios)
+npm run test:run   # tests automatizados (unitarios frontend)
+npm run test:server # tests de la API (node:test)
 npm run test:e2e   # smoke E2E (Playwright)
 npm test           # tests en watch
 ```
@@ -210,23 +211,24 @@ Rutas protegidas:
 
 - Un solo servidor/instancia; el token se firma con `JWT_SECRET` (usar un valor propio fuera de demo).
 - Sin bloqueo de edición concurrente ni sincronización en tiempo real entre clientes.
-- En modo servidor no se persiste el orden dentro de una columna del Kanban (sí la asignación y el estado).
-- Los errores de API se registran sólo en consola; no hay reintentos ni feedback de error en la UI.
+- En modo servidor el orden de las tarjetas dentro de cada columna del Kanban ya se persiste (columna `ord`), junto con la asignación y el estado.
+- Los errores de API se muestran como aviso (toast) en la UI, pero no hay reintentos automáticos.
 - Fotos y firma se guardan como data URLs (SQLite o `localStorage` según el modo) y pueden ocupar espacio.
 - Los datos semilla usan fechas relativas al momento de carga.
 - `npm audit` actual: sin vulnerabilidades reportadas (verificar antes de producción).
 
 ## 10. Pruebas automatizadas
 
-Configuradas con Vitest + jsdom + Testing Library (`vite.config.js`, `src/test/setup.js`).
+Configuradas con Vitest + jsdom + Testing Library (`vite.config.js`, `src/test/setup.js`) para el frontend y `node:test` para la API (`server/api.test.js`).
 
 | Archivo | Cobertura |
 |---|---|
 | `src/lib/storage.test.js` | load/save/remove/clearAll, prefijo y versión |
 | `src/data/claims.test.js` | integridad del seed: ids únicos, referencias válidas, estados y casos clave |
 | `src/context/AppContext.test.jsx` | herramientas al asignar/liberar/cerrar, reagendado e inspecciones |
+| `server/api.test.js` | login/JWT, RBAC (admin/técnico y propiedad), asignación, orden del Kanban, ciclo del técnico, remito y facturación |
 
-Ejecutar: `npm run test:run` → **15 tests** (unitarios) y `npm run test:e2e` → **5 tests** (smoke Playwright). El E2E pasa tanto en modo demo (sin API) como en modo servidor (con la API levantada en `:4000`).
+Ejecutar: `npm run test:run` → **15 tests** (unitarios frontend), `npm run test:server` → **13 tests** (API) y `npm run test:e2e` → **5 tests** (smoke Playwright). El E2E pasa tanto en modo demo (sin API) como en modo servidor (con la API levantada en `:4000`). El CI de GitHub Actions corre typecheck, tests y build.
 
 ## 11. Checklist QA manual
 
@@ -297,13 +299,15 @@ Ejecutar: `npm run test:run` → **15 tests** (unitarios) y `npm run test:e2e` �
 
 **Pendiente**
 - Sincronización en tiempo real y bloqueo de edición concurrente.
-- Persistir el orden de tarjetas dentro de cada columna del Kanban en modo servidor.
 - Adjuntos (fotos/firma) en almacenamiento externo en vez de data URLs.
-- Feedback de error/reintento para las llamadas a la API en la UI.
+- Reintentos automáticos de llamadas a la API.
 
 **Completado**
 - Backend Express + autenticación real (bcrypt + JWT) y RBAC en servidor. *(implementado)*
 - Persistencia de reclamos, facturación, presupuestos, herramientas e inspecciones en SQLite. *(implementado)*
+- Persistir el orden de tarjetas dentro de cada columna del Kanban en modo servidor. *(implementado)*
+- Feedback de error de las llamadas a la API en la UI (toast). *(implementado)*
+- Tests de la API (login/JWT, RBAC, acciones) y CI con GitHub Actions. *(implementado)*
 - Persistir inspecciones de mantenimiento y certificados. *(implementado)*
 - Exportación de remitos/presupuestos (PDF). *(implementado)*
 - Mantener dependencias actualizadas y revisar `npm audit` periódicamente. *(implementado)*
